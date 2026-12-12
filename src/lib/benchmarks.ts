@@ -19,9 +19,9 @@ export const BENCHMARKS: Benchmark[] = [
 export const YOU_COLOR = '#b9f46a';
 
 export const WINDOWS = [
-  { days: 30, label: '30D' },
-  { days: 90, label: '90D' },
-  { days: 180, label: '6M' },
-  { days: 365, label: '1Y' },
+  { days: 30, label: '30D', long: 'the last 30 days' },
+  { days: 90, label: '90D', long: 'the last 90 days' },
+  { days: 180, label: '6M', long: 'the last 6 months' },
+  { days: 365, label: '1Y', long: 'the last year' },
 ] as const;
 export type WindowDays = (typeof WINDOWS)[number]['days'];

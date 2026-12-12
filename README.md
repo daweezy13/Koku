@@ -1,6 +1,6 @@
 # Koku
 
-**Is your Solana bag actually beating gold, Bitcoin and the S&P 500?**
+**Is your Solana portfolio actually beating gold, Bitcoin and the S&P 500?**
 
 Koku reads any Solana wallet, prices every token with the Coingecko API, and races the portfolio against three benchmarks over 30 days, 90 days, 6 months or a year. It shows who is winning, by how many points, and at what risk: volatility, max drawdown, Sharpe, beta and correlation, concentration, and which holdings drove the result.
 
@@ -32,9 +32,9 @@ _Add 2–4 screenshots or GIFs to `docs/` and link them here._
 
 ### Method, stated plainly
 
-- **Today's amounts held fixed.** The chart answers "if I had held exactly this bag for the whole window, how would it have done?" It does not reconstruct past trades. Realized and unrealized PnL from Coingecko's onchain PnL endpoint are shown separately.
-- **No backfilling.** A token with no price on the window's first day is left out of the replay rather than guessed at, and the chart says what share of the bag it covers.
-- **Benchmarks:** Gold is PAX Gold (`pax-gold`), Bitcoin is `bitcoin`, and the S&P 500 is SPYx (`sp500-xstock`), the tokenized S&P 500 tracker, so all three are priced from the same Coingecko source as the bag.
+- **Today's amounts held fixed.** The chart answers "if I had held exactly this portfolio for the whole window, how would it have done?" It does not reconstruct past trades. Realized and unrealized PnL from Coingecko's onchain PnL endpoint are shown separately.
+- **No backfilling.** A token with no price on the window's first day is left out of the replay rather than guessed at, and the chart says what share of the portfolio it covers.
+- **Benchmarks:** Gold is PAX Gold (`pax-gold`), Bitcoin is `bitcoin`, and the S&P 500 is SPYx (`sp500-xstock`), the tokenized S&P 500 tracker, so all three are priced from the same Coingecko source as the portfolio.
 - **Paper hands:** a swap from a token into SOL or a stablecoin is a sell, the reverse is a buy. "At the top" values each sale at the highest daily high after it. Anomalous trades flagged by Coingecko are skipped.
 - **Ladders:** each rung sells a quarter of what was bought, at that multiple of the average entry price, on the first day the daily high reaches it; the last quarter is held at today's price. "Actual" is what you sold since your first buy plus what you hold today.
 - **Stats:** daily simple returns, volatility annualized with √365, Sharpe with a 0% risk-free rate, beta and correlation over days both series have.

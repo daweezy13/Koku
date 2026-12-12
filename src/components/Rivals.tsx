@@ -9,13 +9,15 @@ interface Props {
 }
 
 export default function Rivals({ ranks, loading, error, asked }: Props) {
-  if (asked === 0) return null;
+  if (asked === 0) {
+    return (
+      <section className="card rivals">
+        <p className="muted">This wallet has no trading history on Solana to rank yet.</p>
+      </section>
+    );
+  }
   return (
     <section className="card rivals">
-      <header className="card-head">
-        <h2>You vs the top traders</h2>
-        <p>Ranked against the 50 most profitable wallets on each coin you traded</p>
-      </header>
       {loading && <div className="loading inline"><span className="ruler"><i /><i /><i /><i /><i /></span><span>Pulling each coin’s leaderboard…</span></div>}
       {!loading && error && <p className="muted">Couldn’t load the leaderboards right now. {error}</p>}
       {!loading && !error && ranks.length === 0 && (

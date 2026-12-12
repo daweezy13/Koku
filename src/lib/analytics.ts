@@ -247,7 +247,7 @@ export function concentration(holdings: Holding[]): Concentration {
   };
 }
 
-/** Returns over the window for each asset held, for the "who carried the bag" list. */
+/** Returns over the window for each asset held, for the "what drove the return" list. */
 export function contributions(
   holdings: Holding[],
   history: Record<string, DailySeries>,

@@ -34,3 +34,11 @@ export function tone(n: number | null | undefined): 'up' | 'down' | 'flat' {
   if (n === null || n === undefined || !Number.isFinite(n) || Math.abs(n) < 0.05) return 'flat';
   return n > 0 ? 'up' : 'down';
 }
+
+/** A token price, keeping significant digits for tiny memecoin prices. */
+export function price(n: number | null | undefined): string {
+  if (n === null || n === undefined || !Number.isFinite(n)) return '–';
+  if (Math.abs(n) >= 1) return usd(n);
+  if (n === 0) return '$0';
+  return '$' + n.toPrecision(3).replace(/(\.\d*?[1-9])0+$/, '$1');
+}

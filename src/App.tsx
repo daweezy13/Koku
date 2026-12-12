@@ -1,18 +1,21 @@
 import { useEffect, useState } from 'react';
 import Landing from './components/Landing';
-import Dashboard from './components/Dashboard';
+import Dashboard, { TABS, type TabId } from './components/Dashboard';
+import { Logo } from './components/Logo';
 import { useKoku } from './lib/useKoku';
 import { WINDOWS, type WindowDays } from './lib/benchmarks';
 import { disconnectWallet, isSolanaAddress } from './lib/wallet';
 import { shortAddress } from './lib/format';
 
-function readUrl(): { address: string | null; days: WindowDays } {
+function readUrl(): { address: string | null; days: WindowDays; tab: TabId } {
   const p = new URLSearchParams(window.location.search);
   const a = p.get('address');
   const d = Number(p.get('days'));
+  const t = p.get('tab');
   return {
     address: a && isSolanaAddress(a) ? a : null,
     days: (WINDOWS.find((w) => w.days === d)?.days ?? 90) as WindowDays,
+    tab: (TABS.find((x) => x.id === t)?.id ?? 'overview') as TabId,
   };
 }
 
@@ -20,28 +23,34 @@ export default function App() {
   const initial = readUrl();
   const [address, setAddress] = useState<string | null>(initial.address);
   const [days, setDays] = useState<WindowDays>(initial.days);
+  const [tab, setTab] = useState<TabId>(initial.tab);
   const state = useKoku(address, days);
 
-  // Keep the URL shareable: ?address=...&days=...
+  // Keep the URL shareable: ?address=...&days=...&tab=...
   useEffect(() => {
     const p = new URLSearchParams();
-    if (address) { p.set('address', address); p.set('days', String(days)); }
+    if (address) {
+      p.set('address', address);
+      p.set('days', String(days));
+      if (tab !== 'overview') p.set('tab', tab);
+    }
     const q = p.toString();
     window.history.replaceState(null, '', q ? `?${q}` : window.location.pathname);
-  }, [address, days]);
+  }, [address, days, tab]);
 
-  const reset = () => { void disconnectWallet(); setAddress(null); };
+  const open = (a: string) => { setTab('overview'); setAddress(a); window.scrollTo({ top: 0 }); };
+  const reset = () => { void disconnectWallet(); setAddress(null); setTab('overview'); };
 
   return (
     <div className="app">
       <div className="glow" aria-hidden="true" />
       <header className="topbar">
         <button className="brand" onClick={reset} aria-label="Koku home">
-          <RulerMark /> <span>Koku</span>
+          <Logo />
         </button>
         {address && (
           <div className="who">
-            <span className="addr-pill"><i />{shortAddress(address)}</span>
+            <WalletPill address={address} />
             <button className="btn btn-quiet sm" onClick={reset}>Change wallet</button>
           </div>
         )}
@@ -49,8 +58,8 @@ export default function App() {
 
       <main>
         {address
-          ? <Dashboard address={address} days={days} onDays={setDays} state={state} />
-          : <Landing onAddress={setAddress} />}
+          ? <Dashboard address={address} days={days} onDays={setDays} tab={tab} onTab={setTab} state={state} />
+          : <Landing onAddress={open} />}
       </main>
 
       <footer className="footer">
@@ -58,21 +67,26 @@ export default function App() {
           Data by Coingecko API
         </a>
         <p>
-          Holdings and trading PnL come from Coingecko’s onchain wallet data on Solana. The race replays today’s holdings
-          against daily closing prices, so trades inside the window don’t move the line. Not financial advice.
+          Holdings, trades and PnL come from Coingecko’s onchain wallet data on Solana. The benchmark race replays today’s
+          holdings against daily closing prices, so trades inside the window don’t move the line. Not financial advice.
         </p>
       </footer>
     </div>
   );
 }
 
-function RulerMark() {
+function WalletPill({ address }: { address: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(address);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1400);
+    } catch { /* clipboard blocked: nothing to do */ }
+  };
   return (
-    <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true">
-      <g stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
-        <path d="M5 25h22" />
-        <path d="M8 25v-4M12.5 25v-8M17 25v-4M21.5 25v-12M26 25v-4" />
-      </g>
-    </svg>
+    <button className={`addr-pill ${copied ? 'copied' : ''}`} onClick={copy} title="Copy address">
+      <i />{copied ? 'Copied' : shortAddress(address)}
+    </button>
   );
 }

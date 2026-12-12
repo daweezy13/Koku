@@ -16,7 +16,7 @@ import { BENCHMARKS, YOU_COLOR } from '../lib/benchmarks';
 type SeriesId = 'you' | 'gold' | 'btc' | 'spx';
 
 const SERIES: { id: SeriesId; label: string; color: string }[] = [
-  { id: 'you', label: 'Your bag', color: YOU_COLOR },
+  { id: 'you', label: 'Your portfolio', color: YOU_COLOR },
   ...BENCHMARKS.map((b) => ({ id: b.id as SeriesId, label: b.label, color: b.color })),
 ];
 

@@ -64,7 +64,7 @@ const div = (style: Style, children?: El['props']['children']) => el('div', { di
 export function cardTree(c: CardInput, host: string): El {
   const won = c.edges.filter((e) => e.pts !== null && e.pts > 0).length;
   const counted = c.edges.filter((e) => e.pts !== null).length;
-  const headline = counted === 0 ? 'My Solana bag' : won === counted ? 'Beat all three.' : won === 0 ? 'Lost to all three.' : `Beat ${won} of ${counted}.`;
+  const headline = counted === 0 ? 'My Solana portfolio' : won === counted ? 'Beat all three.' : won === 0 ? 'Lost to all three.' : `Beat ${won} of ${counted}.`;
 
   const tiles = c.edges.map((e) => {
     const good = e.pts !== null && e.pts > 0;
@@ -139,7 +139,7 @@ export function cardTree(c: CardInput, host: string): El {
       ]),
       div({ marginTop: 22, alignItems: 'flex-end', justifyContent: 'space-between' }, [
         div({ flexDirection: 'column' }, [
-          div({ fontSize: 30, color: 'rgba(255,255,255,0.62)' }, 'My bag vs gold, Bitcoin and the S&P 500'),
+          div({ fontSize: 30, color: 'rgba(255,255,255,0.62)' }, 'My portfolio vs gold, Bitcoin and the S&P 500'),
           div({ fontSize: 120, letterSpacing: -5, lineHeight: 1, marginTop: 4, color: c.you >= 0 ? UP : DOWN }, signedPct(c.you)),
         ]),
         div({ fontSize: 46, letterSpacing: -1, marginBottom: 14 }, headline),

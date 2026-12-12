@@ -1,97 +1,233 @@
-import type { ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { useKoku, Analysis, BenchmarkResult } from '../lib/useKoku';
 import { WINDOWS, YOU_COLOR, type WindowDays } from '../lib/benchmarks';
 import { amount, pct, shortAddress, signedUsd, tone, usd } from '../lib/format';
+import { useCountUp } from '../lib/useCountUp';
 import RaceChart from './RaceChart';
-import PaperHands, { useRegretSummary } from './PaperHands';
+import PaperHands, { paperScore, useRegretSummary } from './PaperHands';
 import Rivals from './Rivals';
 import { useRegret, useRivals } from '../lib/useExtras';
 import type { RegretSummary } from '../lib/regret';
 
 type State = ReturnType<typeof useKoku>;
 
+export const TABS = [
+  { id: 'overview', label: 'Overview', title: 'Overview', blurb: 'Where your portfolio stands today, and where to look next.' },
+  { id: 'benchmarks', label: 'Benchmarks', title: 'The benchmark race', blurb: 'What $100 in your portfolio became next to $100 in gold, Bitcoin and the S&P 500, and the risk each one took.' },
+  { id: 'exits', label: 'Exits', title: 'Exit review', blurb: 'Every coin you sold in the last 6 months, priced today and at its later high, and what a set exit plan would have done.' },
+  { id: 'leaderboard', label: 'Leaderboard', title: 'You vs the top traders', blurb: 'Your rank against the 50 most profitable wallets on each coin you’ve traded.' },
+  { id: 'holdings', label: 'Holdings', title: 'Holdings and PnL', blurb: 'What you hold today, and what your trades have made or lost.' },
+] as const;
+export type TabId = (typeof TABS)[number]['id'];
+
 interface Props {
   address: string;
   days: WindowDays;
   onDays: (d: WindowDays) => void;
+  tab: TabId;
+  onTab: (t: TabId) => void;
   state: State;
 }
 
-export default function Dashboard({ address, days, onDays, state }: Props) {
+export default function Dashboard({ address, days, onDays, tab, onTab, state }: Props) {
   const { status, error, portfolio, holdings, analysis, historyLoading, concentration } = state;
   const regret = useRegret(status === 'ready' ? address : null);
   const summary = useRegretSummary(regret.data);
   const rivals = useRivals(address, portfolio);
 
+  const go = useCallback((t: TabId) => {
+    onTab(t);
+    const bar = document.querySelector('.tabbar');
+    if (bar && bar.getBoundingClientRect().top < 0) window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [onTab]);
+
+  // Number keys 1-5 jump between tabs, unless the person is typing.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.metaKey || e.ctrlKey || e.altKey || el?.closest('input, textarea, [contenteditable]')) return;
+      const i = Number(e.key) - 1;
+      if (i >= 0 && i < TABS.length) go(TABS[i].id);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [go]);
+
   if (status === 'loading') return <Loading label="Reading the wallet on Solana" />;
   if (status === 'error') return <Problem message={error ?? 'Something went wrong.'} />;
   if (!portfolio) return null;
-  if (holdings.length === 0) {
-    return (
-      <div className="dash">
-        <Problem message={`${shortAddress(address)} holds no priced tokens on Solana worth over $1 right now.`} />
-        <PaperHands regret={regret} summary={summary} holdings={portfolio.holdings} />
-        <Rivals {...rivals} />
-      </div>
-    );
-  }
 
-  const windowLabel = WINDOWS.find((w) => w.days === days)!.label;
+  const win = WINDOWS.find((w) => w.days === days)!;
+  const meta = TABS.find((t) => t.id === tab)!;
+  const showWindow = tab === 'overview' || tab === 'benchmarks';
 
   return (
     <div className="dash">
-      <section className="hero-card">
-        <div className="hero-top">
-          <div>
-            <p className="eyebrow">Wallet {shortAddress(address)}</p>
-            <div className="networth">{usd(portfolio.totalValueUsd ?? holdings.reduce((a, h) => a + (h.valueUsd ?? 0), 0))}</div>
+      <TabBar tab={tab} onTab={go} right={showWindow ? <WindowPicker days={days} onDays={onDays} /> : null} />
+
+      <div className="tab-panel" key={tab} role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
+        {tab !== 'overview' && (
+          <header className="tab-intro">
+            <h1>{meta.title}</h1>
+            <p>{meta.blurb}</p>
+          </header>
+        )}
+
+        {tab === 'overview' && (
+          <Overview
+            address={address}
+            state={state}
+            windowLong={win.long}
+            days={days}
+            summary={summary}
+            regretLoading={regret.loading}
+            rivals={rivals}
+            onTab={go}
+          />
+        )}
+
+        {tab === 'benchmarks' && (analysis ? (
+          <div className="stack">
+            <section className={`card ${historyLoading ? 'is-refreshing' : ''}`}>
+              <CardHead title="The race" note={`$100 in each at the start of ${win.long}, holding today’s mix the whole time.`} />
+              <RaceChart rows={analysis.chart} />
+              {analysis.coveragePct < 99.5 && (
+                <p className="footnote">
+                  {pct(analysis.coveragePct, 0, false)} of your value has price history for the whole window.
+                  {analysis.excluded.length > 0 && <> Not in the line: {analysis.excluded.slice(0, 6).join(', ')}{analysis.excluded.length > 6 ? ` and ${analysis.excluded.length - 6} more` : ''}.</>}
+                </p>
+              )}
+            </section>
+            <div className="grid-2">
+              <RiskPanel analysis={analysis} concentration={concentration} />
+              <Movers analysis={analysis} windowLong={win.long} />
+            </div>
           </div>
-          <WindowPicker days={days} onDays={onDays} />
-        </div>
-        {analysis ? <Verdict analysis={analysis} windowLabel={windowLabel} /> : <Loading label="Lining up the price history" inline />}
-        {analysis && <ShareButton analysis={analysis} days={days} windowLabel={windowLabel} summary={summary} />}
-      </section>
+        ) : holdings.length === 0
+          ? <Empty>This wallet holds no priced tokens right now, so there’s nothing to race.</Empty>
+          : <Loading label="Lining up the price history" inline />)}
 
-      {analysis && (
-        <>
-          <section className="scoreboard">
-            {analysis.benchmarks.map((b) => <ScoreCard key={b.id} b={b} you={analysis.you?.totalReturnPct ?? null} />)}
-          </section>
+        {tab === 'exits' && <PaperHands regret={regret} summary={summary} holdings={portfolio.holdings} />}
 
-          <section className={`card ${historyLoading ? 'is-refreshing' : ''}`}>
-            <CardHead title="The race" note={`What $100 in each became over ${windowLabel}, holding today’s mix the whole time.`} />
-            <RaceChart rows={analysis.chart} />
-            {analysis.coveragePct < 99.5 && (
-              <p className="footnote">
-                {pct(analysis.coveragePct, 0, false)} of your value has price history for the whole window.
-                {analysis.excluded.length > 0 && <> Not in the line: {analysis.excluded.slice(0, 6).join(', ')}{analysis.excluded.length > 6 ? ` and ${analysis.excluded.length - 6} more` : ''}.</>}
-              </p>
-            )}
-          </section>
+        {tab === 'leaderboard' && <Rivals {...rivals} />}
 
-          <PaperHands regret={regret} summary={summary} holdings={portfolio.holdings} />
-          <Rivals {...rivals} />
-
+        {tab === 'holdings' && (
           <div className="grid-2">
-            <RiskPanel analysis={analysis} concentration={concentration} />
-            <Movers analysis={analysis} windowLabel={windowLabel} />
+            <Holdings state={state} />
+            <Pnl state={state} />
           </div>
-        </>
-      )}
+        )}
 
-      <div className="grid-2">
-        <Holdings state={state} />
-        <Pnl state={state} />
+        <NextStep tab={tab} onTab={go} />
       </div>
     </div>
   );
 }
 
+/* ---------- Navigation ---------- */
+
+function TabBar({ tab, onTab, right }: { tab: TabId; onTab: (t: TabId) => void; right: ReactNode }) {
+  const listRef = useRef<HTMLDivElement>(null);
+  const [ink, setInk] = useState<{ left: number; width: number } | null>(null);
+
+  const measure = useCallback(() => {
+    const el = listRef.current?.querySelector<HTMLButtonElement>(`[data-tab="${tab}"]`);
+    if (el) setInk({ left: el.offsetLeft, width: el.offsetWidth });
+  }, [tab]);
+  useLayoutEffect(() => {
+    measure();
+    listRef.current?.querySelector<HTMLButtonElement>(`[data-tab="${tab}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [measure, tab]);
+  useEffect(() => {
+    window.addEventListener('resize', measure);
+    document.fonts?.ready.then(measure).catch(() => undefined);
+    return () => window.removeEventListener('resize', measure);
+  }, [measure]);
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    e.preventDefault();
+    const i = TABS.findIndex((t) => t.id === tab);
+    const next = TABS[(i + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length].id;
+    onTab(next);
+    listRef.current?.querySelector<HTMLButtonElement>(`[data-tab="${next}"]`)?.focus();
+  };
+
+  return (
+    <nav className="tabbar" aria-label="Sections">
+      <div className="tabs" role="tablist" ref={listRef} onKeyDown={onKeyDown}>
+        {ink && <span className="tab-ink" style={{ transform: `translateX(${ink.left}px)`, width: ink.width }} aria-hidden="true" />}
+        {TABS.map((t, i) => (
+          <button
+            key={t.id}
+            id={`tab-${t.id}`}
+            data-tab={t.id}
+            role="tab"
+            aria-selected={t.id === tab}
+            aria-controls={`panel-${t.id}`}
+            tabIndex={t.id === tab ? 0 : -1}
+            className={`tab ${t.id === tab ? 'on' : ''}`}
+            onClick={() => onTab(t.id)}
+            title={`${t.title} (press ${i + 1})`}
+          >
+            <TabIcon id={t.id} />
+            <span>{t.label}</span>
+          </button>
+        ))}
+      </div>
+      {right && <div className="tabbar-right">{right}</div>}
+    </nav>
+  );
+}
+
+function TabIcon({ id }: { id: TabId }) {
+  const p = {
+    overview: 'M4 5h7v7H4zM13 5h7v4h-7zM13 11h7v8h-7zM4 14h7v5H4z',
+    benchmarks: 'M3 18l5-6 4 3 8-9M16 6h4v4',
+    exits: 'M4 18h4l3-5 3 3 6-9M4 6v12',
+    leaderboard: 'M6 20v-6M12 20V8M18 20v-9M4 20h16',
+    holdings: 'M4 7h16v12H4zM4 7l2-3h12l2 3M9 12h6',
+  }[id];
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={p} />
+    </svg>
+  );
+}
+
+function NextStep({ tab, onTab }: { tab: TabId; onTab: (t: TabId) => void }) {
+  const i = TABS.findIndex((t) => t.id === tab);
+  const next = TABS[i + 1];
+  if (!next) {
+    return (
+      <button className="next-step" onClick={() => onTab('overview')}>
+        <span className="next-label">You’ve seen it all</span>
+        <span className="next-title">Back to the overview <Arrow back /></span>
+      </button>
+    );
+  }
+  return (
+    <button className="next-step" onClick={() => onTab(next.id)}>
+      <span className="next-label">Next · {i + 2} of {TABS.length}</span>
+      <span className="next-title">{next.title} <Arrow /></span>
+      <span className="next-blurb">{next.blurb}</span>
+    </button>
+  );
+}
+
+function Arrow({ back }: { back?: boolean }) {
+  return (
+    <svg className="arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={back ? { transform: 'scaleX(-1)' } : undefined}>
+      <path d="M5 12h14M13 6l6 6-6 6" />
+    </svg>
+  );
+}
+
 function WindowPicker({ days, onDays }: { days: WindowDays; onDays: (d: WindowDays) => void }) {
   return (
-    <div className="pills" role="tablist" aria-label="Time window">
+    <div className="pills" role="radiogroup" aria-label="Time window">
       {WINDOWS.map((w) => (
-        <button key={w.days} role="tab" aria-selected={w.days === days} className={w.days === days ? 'on' : ''} onClick={() => onDays(w.days)}>
+        <button key={w.days} role="radio" aria-checked={w.days === days} className={w.days === days ? 'on' : ''} onClick={() => onDays(w.days)}>
           {w.label}
         </button>
       ))}
@@ -99,50 +235,154 @@ function WindowPicker({ days, onDays }: { days: WindowDays; onDays: (d: WindowDa
   );
 }
 
-function Verdict({ analysis, windowLabel }: { analysis: Analysis; windowLabel: string }) {
+/* ---------- Overview ---------- */
+
+interface OverviewProps {
+  address: string;
+  state: State;
+  windowLong: string;
+  days: WindowDays;
+  summary: RegretSummary | null;
+  regretLoading: boolean;
+  rivals: ReturnType<typeof useRivals>;
+  onTab: (t: TabId) => void;
+}
+
+function Overview({ address, state, windowLong, days, summary, regretLoading, rivals, onTab }: OverviewProps) {
+  const { portfolio, holdings, analysis, concentration } = state;
+  const total = portfolio?.totalValueUsd ?? holdings.reduce((a, h) => a + (h.valueUsd ?? 0), 0);
+  const value = useCountUp(total);
+
+  const won = analysis?.benchmarks.filter((b) => b.edgePts !== null && b.edgePts > 0).length ?? 0;
+  const net = summary && summary.verdicts.length ? summary.costUsd - summary.savedUsd : null;
+  const bestRank = [...rivals.ranks].filter((r) => r.profitRank !== null && r.profitRank <= Math.min(50, r.field - 1))
+    .sort((a, b) => (a.profitRank ?? 99) - (b.profitRank ?? 99))[0];
+
+  return (
+    <div className="stack">
+      <section className="hero-card">
+        <div className="hero-top">
+          <div>
+            <p className="eyebrow">Portfolio value · {shortAddress(address)}</p>
+            <div className="networth">{value === null ? '–' : usd(value)}</div>
+          </div>
+        </div>
+        {holdings.length === 0
+          ? <p className="verdict-sub">This wallet holds no priced tokens on Solana worth over $1 right now. Its trading history is still in Exits and Leaderboard.</p>
+          : analysis ? <Verdict analysis={analysis} windowLong={windowLong} /> : <Loading label="Lining up the price history" inline />}
+        {analysis && <ShareButton analysis={analysis} days={days} windowLong={windowLong} summary={summary} />}
+      </section>
+
+      {analysis && (
+        <section className="scoreboard">
+          {analysis.benchmarks.map((b, i) => <ScoreCard key={b.id} b={b} you={analysis.you?.totalReturnPct ?? null} delay={i} />)}
+        </section>
+      )}
+
+      <section className="explore">
+        <div className="explore-head">
+          <h2>Explore your portfolio</h2>
+          <p>Four views, one tap each. Press 1 to 5 to jump between them.</p>
+        </div>
+        <div className="explore-grid">
+          <Guide
+            n={2}
+            title="Benchmarks"
+            onClick={() => onTab('benchmarks')}
+            stat={analysis ? `Beat ${won} of 3` : holdings.length ? 'Loading…' : 'Nothing held'}
+            tone={analysis ? (won >= 2 ? 'up' : won === 0 ? 'down' : 'flat') : 'flat'}
+            text="The race chart, risk side by side, and which holdings drove the result."
+          />
+          <Guide
+            n={3}
+            title="Exits"
+            onClick={() => onTab('exits')}
+            stat={net !== null ? (net > 0 ? `${usd(net, { compact: true })} left on the table` : `${usd(-net, { compact: true })} saved by selling`) : regretLoading ? 'Reading swaps…' : 'No recent sells'}
+            tone={net === null ? 'flat' : net > 0 ? 'down' : 'up'}
+            text={summary && summary.verdicts.length ? `${paperScore(summary)}% of what you sold is worth more today. See what an exit plan would have done.` : 'What each coin you sold is worth now, and what an exit plan would have done.'}
+          />
+          <Guide
+            n={4}
+            title="Leaderboard"
+            onClick={() => onTab('leaderboard')}
+            stat={bestRank ? `#${bestRank.profitRank} on ${bestRank.symbol}` : rivals.loading ? 'Loading ranks…' : rivals.ranks.length ? 'Outside the top 50' : 'No ranked coins'}
+            tone={bestRank ? 'up' : 'flat'}
+            text="Your profit and entry price against each coin’s 50 best traders."
+          />
+          <Guide
+            n={5}
+            title="Holdings"
+            onClick={() => onTab('holdings')}
+            stat={`${holdings.length} token${holdings.length === 1 ? '' : 's'}`}
+            tone="flat"
+            text={concentration.topSymbol ? `${concentration.topSymbol} is ${pct(concentration.topSharePct, 0, false)} of the portfolio. Realized and unrealized PnL too.` : 'Every token you hold, and what your trades made.'}
+          />
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function Guide({ n, title, stat, text, tone: t, onClick }: { n: number; title: string; stat: string; text: string; tone: 'up' | 'down' | 'flat'; onClick: () => void }) {
+  return (
+    <button className="guide" onClick={onClick} style={{ animationDelay: `${n * 60}ms` }}>
+      <span className="guide-top">
+        <span className="guide-title">{title}</span>
+        <kbd>{n}</kbd>
+      </span>
+      <span className={`guide-stat ${t}`}>{stat}</span>
+      <span className="guide-text">{text}</span>
+      <span className="guide-go">Open <Arrow /></span>
+    </button>
+  );
+}
+
+function Verdict({ analysis, windowLong }: { analysis: Analysis; windowLong: string }) {
   const you = analysis.you;
+  const shown = useCountUp(you ? Math.abs(you.totalReturnPct) : null);
   if (!you) return <p className="verdict-sub">Not enough price history in this window to compare. Try a shorter one.</p>;
   const beat = analysis.benchmarks.filter((b) => b.edgePts !== null && b.edgePts > 0).map((b) => b.label);
   const lost = analysis.benchmarks.filter((b) => b.edgePts !== null && b.edgePts <= 0).map((b) => b.label);
   const list = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 
   let line: string;
-  if (lost.length === 0) line = `It beat ${list(beat)}. Clean sweep.`;
-  else if (beat.length === 0) line = `${list(lost)} all did better. Tough stretch.`;
-  else line = `It beat ${list(beat)}, and lost to ${list(lost)}.`;
+  if (lost.length === 0) line = `It outperformed ${list(beat)}.`;
+  else if (beat.length === 0) line = `${list(lost)} all did better over the same stretch.`;
+  else line = `It outperformed ${list(beat)}, and trailed ${list(lost)}.`;
 
   return (
     <div className="verdict">
       <h1 className="display">
-        Over {windowLabel}, your bag <span className={tone(you.totalReturnPct)}>{you.totalReturnPct >= 0 ? 'gained' : 'lost'} {pct(Math.abs(you.totalReturnPct), 1, false)}</span>.
+        Over {windowLong}, your portfolio {you.totalReturnPct >= 0 ? 'gained' : 'lost'}{' '}
+        <span className={tone(you.totalReturnPct)}>{pct(shown ?? 0, 1, false)}</span>
       </h1>
       <p className="verdict-sub">{line}</p>
     </div>
   );
 }
 
-function ShareButton({ analysis, days, windowLabel, summary }: { analysis: Analysis; days: WindowDays; windowLabel: string; summary: RegretSummary | null }) {
+function ShareButton({ analysis, days, windowLong, summary }: { analysis: Analysis; days: WindowDays; windowLong: string; summary: RegretSummary | null }) {
   if (!analysis.you) return null;
   const q = new URLSearchParams();
   q.set('d', String(days));
   q.set('r', analysis.you.totalReturnPct.toFixed(1));
   for (const b of analysis.benchmarks) if (b.edgePts !== null) q.set(b.id, b.edgePts.toFixed(1));
-  const paperCost = summary ? summary.costUsd - summary.savedUsd : null;
-  if (paperCost !== null && summary!.verdicts.length > 0) q.set('ph', Math.round(paperCost).toString());
+  const paperCost = summary && summary.verdicts.length > 0 ? summary.costUsd - summary.savedUsd : null;
+  if (paperCost !== null) q.set('ph', Math.round(paperCost).toString());
   const cardUrl = `${window.location.origin}/s?${q.toString()}`;
   const won = analysis.benchmarks.filter((b) => b.edgePts !== null && b.edgePts > 0).length;
   const lines = [
-    `My Solana bag ${analysis.you.totalReturnPct >= 0 ? 'made' : 'lost'} ${pct(Math.abs(analysis.you.totalReturnPct), 1, false)} over ${windowLabel} and beat ${won} of 3: gold, Bitcoin and the S&P 500.`,
+    `My Solana portfolio ${analysis.you.totalReturnPct >= 0 ? 'gained' : 'lost'} ${pct(Math.abs(analysis.you.totalReturnPct), 1, false)} over ${windowLong} and beat ${won} of 3: gold, Bitcoin and the S&P 500.`,
   ];
-  if (paperCost !== null && summary!.verdicts.length > 0 && paperCost > 0) lines.push(`Paper hands tax: ${usd(paperCost, { compact: true })}.`);
-  lines.push('Race your wallet on Koku.');
+  if (paperCost !== null && paperCost > 0) lines.push(`Paper hands tax: ${usd(paperCost, { compact: true })}.`);
+  lines.push('Measure yours on Koku.');
   const href = `https://x.com/intent/post?text=${encodeURIComponent(lines.join(' '))}&url=${encodeURIComponent(cardUrl)}`;
   return (
     <div className="share-row">
-      <a className="btn share" href={href} target="_blank" rel="noopener noreferrer">
+      <a className="btn btn-light" href={href} target="_blank" rel="noopener noreferrer">
         <XMark /> Post your scorecard
       </a>
-      <a className="btn btn-quiet sm" href={`/api/card?${q.toString()}`} target="_blank" rel="noopener noreferrer">Preview card</a>
+      <a className="btn btn-quiet" href={`/api/card?${q.toString()}`} target="_blank" rel="noopener noreferrer">Preview card</a>
     </div>
   );
 }
@@ -155,22 +395,23 @@ function XMark() {
   );
 }
 
-function ScoreCard({ b, you }: { b: BenchmarkResult; you: number | null }) {
+function ScoreCard({ b, you, delay }: { b: BenchmarkResult; you: number | null; delay: number }) {
   const won = b.edgePts !== null && b.edgePts > 0;
+  const edge = useCountUp(b.edgePts);
   return (
-    <div className="score-card" style={{ ['--accent' as string]: b.color }}>
+    <div className="score-card" style={{ ['--accent' as string]: b.color, animationDelay: `${delay * 70}ms` }}>
       <div className="score-head">
         <span className="dot" />
         <span className="score-name">vs {b.label}</span>
-        {b.edgePts !== null && <span className={`badge ${won ? 'win' : 'loss'}`}>{won ? 'You won' : 'You lost'}</span>}
+        {b.edgePts !== null && <span className={`badge ${won ? 'win' : 'loss'}`}>{won ? 'Ahead' : 'Behind'}</span>}
       </div>
-      <div className={`score-edge ${tone(b.edgePts)}`}>{b.edgePts === null ? '–' : `${pct(b.edgePts, 1)}`}<small> pts</small></div>
+      <div className={`score-edge ${tone(b.edgePts)}`}>{edge === null ? '–' : pct(edge, 1).replace('%', '')}<small> pts</small></div>
       <div className="score-meta">
         <span>{b.label} {pct(b.stats?.totalReturnPct)}</span>
         <span>You {pct(you)}</span>
       </div>
       <div className="score-rel">
-        <Stat k="Beta" v={b.rel.beta === null ? '–' : b.rel.beta.toFixed(2)} hint={`How much your bag moved for each 1% move in ${b.label}.`} />
+        <Stat k="Beta" v={b.rel.beta === null ? '–' : b.rel.beta.toFixed(2)} hint={`How much your portfolio moved for each 1% move in ${b.label}.`} />
         <Stat k="Correlation" v={b.rel.correlation === null ? '–' : b.rel.correlation.toFixed(2)} hint="1 means you move in lockstep, 0 means unrelated." />
       </div>
       <p className="score-via">via {b.via}</p>
@@ -187,6 +428,10 @@ function Stat({ k, v, hint }: { k: string; v: string; hint: string }) {
   );
 }
 
+/* ---------- Benchmarks ---------- */
+
+type SeriesKey = 'totalReturnPct' | 'annualizedVolPct' | 'maxDrawdownPct' | 'sharpe' | 'worstDayPct';
+
 function RiskPanel({ analysis, concentration }: { analysis: Analysis; concentration: State['concentration'] }) {
   const rows: { label: string; you: SeriesKey; hint: string; fmt: (n: number | null | undefined) => string; better: 'high' | 'low' }[] = [
     { label: 'Return', you: 'totalReturnPct', hint: 'Start to end of the window.', fmt: (n) => pct(n), better: 'high' },
@@ -199,7 +444,7 @@ function RiskPanel({ analysis, concentration }: { analysis: Analysis; concentrat
 
   return (
     <section className="card">
-      <CardHead title="Risk, side by side" note="Hover a row for what it means. Best in each row is lit." />
+      <CardHead title="Risk, side by side" note="Hover a row for what it means. The best in each row is marked." />
       <div className="risk-table" role="table">
         <div className="risk-row head" role="row">
           <span role="columnheader" />
@@ -218,30 +463,28 @@ function RiskPanel({ analysis, concentration }: { analysis: Analysis; concentrat
         })}
       </div>
       <div className="conc">
-        <Stat k="Biggest holding" v={concentration.topSymbol ? `${concentration.topSymbol} ${pct(concentration.topSharePct, 0, false)}` : '–'} hint="Share of your value in your largest position." />
+        <Stat k="Largest holding" v={concentration.topSymbol ? `${concentration.topSymbol} ${pct(concentration.topSharePct, 0, false)}` : '–'} hint="Share of your value in your largest position." />
         <Stat k="Effective holdings" v={concentration.effectiveHoldings.toFixed(1)} hint="How many equal-sized positions your mix behaves like. Higher is more spread out." />
-        <Stat k="In stablecoins" v={pct(concentration.stableSharePct, 0, false)} hint="Dry powder: value parked in dollar-pegged tokens." />
+        <Stat k="In stablecoins" v={pct(concentration.stableSharePct, 0, false)} hint="Value parked in dollar-pegged tokens." />
       </div>
     </section>
   );
 }
 
-type SeriesKey = 'totalReturnPct' | 'annualizedVolPct' | 'maxDrawdownPct' | 'sharpe' | 'worstDayPct';
-
-function Movers({ analysis, windowLabel }: { analysis: Analysis; windowLabel: string }) {
+function Movers({ analysis, windowLong }: { analysis: Analysis; windowLong: string }) {
   const movers = analysis.movers;
   const top = [...movers.slice(0, 4), ...movers.slice(-3).filter((m) => !movers.slice(0, 4).includes(m))];
   const maxAbs = Math.max(1, ...top.map((m) => Math.abs(m.contributionUsd)));
   return (
     <section className="card">
-      <CardHead title="Who carried the bag" note={`Dollars each holding added or cost you over ${windowLabel}, at today’s size.`} />
+      <CardHead title="What drove the return" note={`Dollars each holding added or cost over ${windowLong}, at today’s size.`} />
       {top.length === 0 ? <p className="muted">No holdings with a full price history in this window.</p> : (
         <ul className="movers">
-          {top.map((m) => (
+          {top.map((m, i) => (
             <li key={m.symbol}>
               <span className="sym">{m.symbol}</span>
               <span className="bar-wrap">
-                <span className={`bar ${m.contributionUsd >= 0 ? 'up' : 'down'}`} style={{ width: `${(Math.abs(m.contributionUsd) / maxAbs) * 100}%` }} />
+                <span className={`bar grow ${m.contributionUsd >= 0 ? 'up' : 'down'}`} style={{ width: `${(Math.abs(m.contributionUsd) / maxAbs) * 100}%`, animationDelay: `${i * 50}ms` }} />
               </span>
               <span className={`num ${tone(m.contributionUsd)}`}>{signedUsd(m.contributionUsd)}</span>
               <span className={`num small ${tone(m.returnPct)}`}>{pct(m.returnPct, 0)}</span>
@@ -253,22 +496,44 @@ function Movers({ analysis, windowLabel }: { analysis: Analysis; windowLabel: st
   );
 }
 
+/* ---------- Holdings ---------- */
+
+const SLICE_COLORS = ['#b9f46a', '#8ab4ff', '#e9c46a', '#7ee2a8', '#f7931a', '#c4a5ff', '#ff8a80', '#5fd4d0'];
+
 function Holdings({ state }: { state: State }) {
+  const [hover, setHover] = useState<string | null>(null);
   const total = state.holdings.reduce((a, h) => a + (h.valueUsd ?? 0), 0);
+  if (state.holdings.length === 0) {
+    return <section className="card"><CardHead title="Holdings" /><p className="muted">No priced tokens worth over $1 in this wallet right now.</p></section>;
+  }
+  const top = state.holdings.slice(0, 7);
+  const rest = total - top.reduce((a, h) => a + (h.valueUsd ?? 0), 0);
+  const slices = [
+    ...top.map((h, i) => ({ key: h.key, label: h.symbol, value: h.valueUsd ?? 0, color: SLICE_COLORS[i] })),
+    ...(rest > total * 0.005 ? [{ key: '__other', label: 'Other', value: rest, color: 'rgba(255,255,255,0.25)' }] : []),
+  ];
+  const colorOf = new Map(slices.map((s) => [s.key, s.color]));
   return (
     <section className="card">
-      <CardHead title="Holdings" note={`${state.holdings.length} tokens on Solana`} />
+      <CardHead title="Holdings" note={`${state.holdings.length} tokens on Solana · hover to explore`} />
+      <Donut slices={slices} total={total} hover={hover} onHover={setHover} />
       <div className="holdings">
-        {state.holdings.slice(0, 25).map((h) => {
+        {state.holdings.slice(0, 25).map((h, i) => {
           const share = total > 0 ? ((h.valueUsd ?? 0) / total) * 100 : 0;
           const change = state.portfolio?.holdings.find((x) => x.key === h.key)?.change24hPct ?? null;
+          const key = colorOf.has(h.key) ? h.key : '__other';
           return (
-            <div className="holding" key={h.key}>
+            <div
+              className={`holding ${hover && hover !== key ? 'dim' : ''} ${hover === key ? 'lit' : ''}`}
+              key={h.key}
+              onMouseEnter={() => setHover(key)}
+              onMouseLeave={() => setHover(null)}
+            >
               <div className="h-main">
-                <b>{h.symbol}</b>
+                <b><i className="swatch" style={{ background: colorOf.get(key) }} />{h.symbol}</b>
                 <span className="muted">{amount(h.amount)} · {usd(h.priceUsd)}</span>
               </div>
-              <div className="h-alloc"><span style={{ width: `${share}%` }} /></div>
+              <div className="h-alloc"><span className="grow" style={{ width: `${share}%`, animationDelay: `${i * 30}ms` }} /></div>
               <div className="h-val">
                 <b>{usd(h.valueUsd, { compact: true })}</b>
                 <span className={tone(change)}>{pct(change)} 24h</span>
@@ -278,6 +543,57 @@ function Holdings({ state }: { state: State }) {
         })}
       </div>
     </section>
+  );
+}
+
+interface Slice { key: string; label: string; value: number; color: string }
+
+function Donut({ slices, total, hover, onHover }: { slices: Slice[]; total: number; hover: string | null; onHover: (k: string | null) => void }) {
+  const R = 70;
+  const r = 48;
+  const C = 90;
+  let acc = 0;
+  const arcs = slices.map((s) => {
+    const a0 = (acc / total) * Math.PI * 2;
+    acc += s.value;
+    const a1 = (acc / total) * Math.PI * 2;
+    return { ...s, a0, a1 };
+  });
+  const pt = (rad: number, a: number) => `${C + rad * Math.sin(a)} ${C - rad * Math.cos(a)}`;
+  const path = (a0: number, a1: number, grow: number) => {
+    const large = a1 - a0 > Math.PI ? 1 : 0;
+    const end = Math.min(a1, a0 + Math.PI * 2 - 1e-4);
+    return `M${pt(R + grow, a0)} A${R + grow} ${R + grow} 0 ${large} 1 ${pt(R + grow, end)} L${pt(r, end)} A${r} ${r} 0 ${large} 0 ${pt(r, a0)} Z`;
+  };
+  const active = slices.find((s) => s.key === hover) ?? null;
+  return (
+    <div className="donut-row">
+      <svg className="donut" viewBox="0 0 180 180" width="180" height="180" role="img" aria-label="Allocation by token" onMouseLeave={() => onHover(null)}>
+        {arcs.map((s, i) => (
+          <path
+            key={s.key}
+            d={path(s.a0, s.a1, hover === s.key ? 5 : 0)}
+            fill={s.color}
+            opacity={hover && hover !== s.key ? 0.25 : 1}
+            className="slice"
+            style={{ animationDelay: `${i * 60}ms` }}
+            onMouseEnter={() => onHover(s.key)}
+            onClick={() => onHover(hover === s.key ? null : s.key)}
+          />
+        ))}
+        <text x={C} y={C - 4} textAnchor="middle" className="donut-label">{active ? active.label : 'Total'}</text>
+        <text x={C} y={C + 16} textAnchor="middle" className="donut-value">
+          {active ? `${((active.value / total) * 100).toFixed(1)}%` : usd(total, { compact: true })}
+        </text>
+      </svg>
+      <ul className="donut-legend">
+        {slices.map((s) => (
+          <li key={s.key} className={hover === s.key ? 'lit' : hover ? 'dim' : ''} onMouseEnter={() => onHover(s.key)} onMouseLeave={() => onHover(null)} onClick={() => onHover(hover === s.key ? null : s.key)}>
+            <i style={{ background: s.color }} />{s.label}<b>{((s.value / total) * 100).toFixed(1)}%</b>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -299,7 +615,7 @@ function Pnl({ state }: { state: State }) {
   const worst = ranked.slice(-3).reverse().filter((t) => !best.includes(t) && t.total < 0);
   return (
     <section className="card">
-      <CardHead title="Trading PnL" note="Coingecko’s read of every buy and sell this wallet made on Solana" />
+      <CardHead title="Trading PnL" note="Coingecko’s read of every buy and sell on Solana" />
       <div className="pnl-top">
         <Big label="Realized" value={pnl.realizedUsd} />
         <Big label="Unrealized" value={pnl.unrealizedUsd} />
@@ -335,7 +651,9 @@ function PnlList({ title, rows }: { title: string; rows: { symbol: string; total
   );
 }
 
-function CardHead({ title, note }: { title: string; note?: ReactNode }) {
+/* ---------- Shared ---------- */
+
+export function CardHead({ title, note }: { title: string; note?: ReactNode }) {
   return (
     <header className="card-head">
       <h2>{title}</h2>
@@ -344,13 +662,17 @@ function CardHead({ title, note }: { title: string; note?: ReactNode }) {
   );
 }
 
-function Loading({ label, inline }: { label: string; inline?: boolean }) {
+export function Loading({ label, inline }: { label: string; inline?: boolean }) {
   return (
     <div className={inline ? 'loading inline' : 'loading'}>
       <span className="ruler"><i /><i /><i /><i /><i /></span>
       <span>{label}…</span>
     </div>
   );
+}
+
+function Empty({ children }: { children: ReactNode }) {
+  return <div className="card empty"><p>{children}</p></div>;
 }
 
 function Problem({ message }: { message: string }) {

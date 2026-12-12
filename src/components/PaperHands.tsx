@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import type { ApiHolding, ApiRegret } from '../lib/api';
 import { ladder, LADDERS, summarize, type RegretSummary, type RegretToken } from '../lib/regret';
-import { signedUsd, usd } from '../lib/format';
+import { price, signedUsd, usd } from '../lib/format';
+import CoinChart from './CoinChart';
 
 interface Props {
   regret: { data: ApiRegret | null; error: string | null; loading: boolean };
@@ -15,6 +16,7 @@ export function useRegretSummary(data: ApiRegret | null): RegretSummary | null {
 
 export default function PaperHands({ regret, summary, holdings }: Props) {
   const [ladderId, setLadderId] = useState(LADDERS[1].id);
+  const [openMint, setOpenMint] = useState<string | null>(null);
   const tokens = regret.data?.tokens ?? [];
   const byMint = useMemo(() => new Map(tokens.map((t) => [t.mint, t])), [tokens]);
   const heldNow = useMemo(() => new Map(holdings.map((h) => [h.mint, h.amount])), [holdings]);
@@ -33,7 +35,6 @@ export default function PaperHands({ regret, summary, holdings }: Props) {
   if (regret.loading) {
     return (
       <section className="card paper">
-        <Head />
         <div className="loading inline"><span className="ruler"><i /><i /><i /><i /><i /></span><span>Reading six months of swaps…</span></div>
       </section>
     );
@@ -41,7 +42,6 @@ export default function PaperHands({ regret, summary, holdings }: Props) {
   if (regret.error) {
     return (
       <section className="card paper">
-        <Head />
         <p className="muted">Couldn’t read this wallet’s trades right now. {regret.error}</p>
       </section>
     );
@@ -51,8 +51,7 @@ export default function PaperHands({ regret, summary, holdings }: Props) {
   if (summary.verdicts.length === 0 && ladders.length === 0) {
     return (
       <section className="card paper">
-        <Head />
-        <p className="muted">No swaps on Solana in the last {Math.round(regret.data.windowDays / 30)} months. Diamond hands, or a fresh wallet.</p>
+        <p className="muted">No swaps on Solana in the last {Math.round(regret.data.windowDays / 30)} months. Nothing to review yet.</p>
       </section>
     );
   }
@@ -60,7 +59,6 @@ export default function PaperHands({ regret, summary, holdings }: Props) {
   const net = summary.costUsd - summary.savedUsd;
   return (
     <section className="card paper">
-      <Head />
       <div className="paper-hero">
         <div>
           <p className="eyebrow">Last {Math.round(regret.data.windowDays / 30)} months · {regret.data.tradeCount} swaps</p>
@@ -82,19 +80,32 @@ export default function PaperHands({ regret, summary, holdings }: Props) {
       {summary.verdicts.length > 0 && (
         <div className="sales">
           <div className="sale head">
-            <span>Coin</span><span>Price since</span><span>Sold for</span><span>Worth today</span><span>At the top</span><span />
+            <span>Coin · tap for chart</span><span>Price since</span><span>Sold for</span><span>Worth today</span><span>At the top</span><span />
           </div>
           {summary.verdicts.slice(0, 8).map((v) => {
             const tok = byMint.get(v.mint)!;
             const early = (v.holdDeltaUsd ?? 0) > 0;
+            const open = openMint === v.mint;
+            const avgSell = v.soldAmount > 0 ? v.proceedsUsd / v.soldAmount : null;
             return (
-              <div key={v.mint} className="sale">
-                <span className="sym" title={v.name}>{v.symbol}</span>
-                <Spark tok={tok} />
-                <span className="num">{usd(v.proceedsUsd, { compact: true })}</span>
-                <span className={`num ${early ? 'down' : 'up'}`}>{usd(v.ifHeldUsd, { compact: true })}</span>
-                <span className="num muted">{usd(v.atTopUsd, { compact: true })}</span>
-                <span className={`tag ${early ? 'tag-early' : 'tag-good'}`}>{early ? 'Paper hands' : 'Good exit'}</span>
+              <div key={v.mint} className={`sale-wrap ${open ? 'open' : ''}`}>
+                <button className="sale" aria-expanded={open} onClick={() => setOpenMint(open ? null : v.mint)} title={open ? 'Hide chart' : 'Show chart'}>
+                  <span className="sym" title={v.name}><Caret open={open} />{v.symbol}</span>
+                  <Spark tok={tok} />
+                  <span className="num">{usd(v.proceedsUsd, { compact: true })}</span>
+                  <span className={`num ${early ? 'down' : 'up'}`}>{usd(v.ifHeldUsd, { compact: true })}</span>
+                  <span className="num muted">{usd(v.atTopUsd, { compact: true })}</span>
+                  <span className={`tag ${early ? 'tag-early' : 'tag-good'}`}>{early ? 'Sold early' : 'Good exit'}</span>
+                </button>
+                {open && (
+                  <div className="sale-detail">
+                    <p className="sale-summary">
+                      You sold {v.symbol} at an average of <b>{price(avgSell)}</b>. It trades at <b>{price(tok.priceNow)}</b> now,
+                      so holding would be worth <b className={early ? 'down' : 'up'}>{usd(Math.abs(v.holdDeltaUsd ?? 0), { compact: true })}</b> {early ? 'more' : 'less'} than you got.
+                    </p>
+                    <CoinChart tok={tok} />
+                  </div>
+                )}
               </div>
             );
           })}
@@ -138,19 +149,16 @@ export default function PaperHands({ regret, summary, holdings }: Props) {
   );
 }
 
-function Head() {
-  return (
-    <header className="card-head">
-      <h2>Paper hands report</h2>
-      <p>Every coin you sold, priced today and at its later top</p>
-    </header>
-  );
-}
-
 /** Share of sold value that would be worth more today: 0 = perfect exits. */
 export function paperScore(s: RegretSummary): number {
   const early = s.verdicts.filter((v) => (v.holdDeltaUsd ?? 0) > 0).reduce((a, v) => a + v.proceedsUsd, 0);
   return s.proceedsUsd > 0 ? Math.round((early / s.proceedsUsd) * 100) : 0;
+}
+
+function Caret({ open }: { open: boolean }) {
+  return (
+    <svg className={`caret ${open ? 'open' : ''}`} width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+  );
 }
 
 function ScoreRing({ summary }: { summary: RegretSummary }) {
@@ -158,14 +166,14 @@ function ScoreRing({ summary }: { summary: RegretSummary }) {
   const r = 46;
   const c = 2 * Math.PI * r;
   return (
-    <svg viewBox="0 0 120 120" width="132" height="132" aria-label={`Paper hands score ${score} out of 100`}>
+    <svg viewBox="0 0 120 120" width="132" height="132" aria-label={`Sold early score ${score} out of 100`}>
       <circle cx="60" cy="60" r={r} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="10" />
       <circle
-        cx="60" cy="60" r={r} fill="none" stroke={score > 50 ? '#ff7a7a' : '#b9f46a'} strokeWidth="10" strokeLinecap="round"
+        cx="60" cy="60" r={r} fill="none" stroke={score > 50 ? '#ff8a80' : '#b9f46a'} strokeWidth="10" strokeLinecap="round"
         strokeDasharray={`${(score / 100) * c} ${c}`} transform="rotate(-90 60 60)" className="ring-arc"
       />
       <text x="60" y="58" textAnchor="middle" className="ring-num">{score}</text>
-      <text x="60" y="78" textAnchor="middle" className="ring-label">PAPER HANDS</text>
+      <text x="60" y="78" textAnchor="middle" className="ring-label">SOLD EARLY</text>
     </svg>
   );
 }
@@ -187,7 +195,7 @@ function Spark({ tok }: { tok: RegretToken }) {
     <svg className="spark" viewBox={`0 0 ${W} ${H}`} width={W} height={H} aria-hidden="true">
       <path d={d} fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="1.4" />
       {tok.sells.filter((s) => s.t >= t0).map((s) => (
-        <circle key={s.tx} cx={x(Math.min(s.t, t1))} cy={y(Math.min(Math.max(s.priceUsd, lo), hi))} r="2.6" fill="#ff7a7a" />
+        <circle key={s.tx} cx={x(Math.min(s.t, t1))} cy={y(Math.min(Math.max(s.priceUsd, lo), hi))} r="2.6" fill="#ff8a80" />
       ))}
     </svg>
   );

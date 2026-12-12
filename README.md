@@ -4,9 +4,19 @@
 
 Koku reads any Solana wallet, prices every token with the Coingecko API, and races the portfolio against three benchmarks over 30 days, 90 days, 6 months or a year. It shows who is winning, by how many points, and at what risk: volatility, max drawdown, Sharpe, beta and correlation, concentration, and which holdings drove the result.
 
+The app is organised as five tabs, with a guided overview that points to each one (keys 1 to 5 jump between them):
+
+| Tab | What it answers |
+| --- | --- |
+| Overview | Portfolio value, a plain-English verdict, the three scorecards, and a guide with a live teaser for every other tab |
+| Benchmarks | The race chart, risk side by side, and what drove the return |
+| Exits | The exit review and exit ladder what-ifs, with a price chart of your buys and sells for each coin you sold |
+| Leaderboard | Your rank against each coin's top traders |
+| Holdings | An interactive allocation chart, every token held, and realized and unrealized PnL |
+
 Then it gets personal:
 
-- **Paper hands report.** Every coin the wallet sold in the last six months, priced at what the sale got, what those tokens are worth today, and what they would have fetched at their later top. A score from 0 to 100 says how much of what you sold you sold too early.
+- **Exit review (paper hands report).** Every coin the wallet sold in the last six months, priced at what the sale got, what those tokens are worth today, and what they would have fetched at their later top. A score from 0 to 100 says how much of what you sold you sold too early.
 - **Exit ladder what-ifs.** Pick a ladder (cautious 1.5x/2x/3x, balanced 2x/5x/10x, degen 5x/10x/25x) and Koku replays every coin you bought against its daily highs: which rungs would have filled and how much better or worse off you'd be than what you actually did.
 - **You vs the top traders.** For each coin you traded, your rank against Coingecko's 50 most profitable wallets on it, and how many of them paid more per token than you.
 - **A share card for X.** One tap posts your scorecard with a generated 1200×630 card: your return, the points won or lost against each benchmark, and your paper hands tax. The link carries numbers only, never the wallet address.

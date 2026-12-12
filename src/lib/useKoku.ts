@@ -1,0 +1,164 @@
+import { useEffect, useMemo, useState } from 'react';
+import { fetchHistory, fetchPortfolio, type ApiHistory, type ApiPortfolio } from './api';
+import {
+  concentration,
+  contributions,
+  dateRange,
+  forwardFill,
+  rebase,
+  relationship,
+  replayPortfolio,
+  seriesStats,
+  toDaily,
+  toUtcDate,
+  type DailySeries,
+  type Holding,
+  type Relationship,
+  type SeriesStats,
+} from './analytics';
+import { BENCHMARKS, type WindowDays } from './benchmarks';
+
+const MAX_HOLDINGS_WITH_HISTORY = 22; // plus 3 benchmarks = the API's limit of 25
+
+export interface ChartRow {
+  date: string;
+  you: number | null;
+  gold: number | null;
+  btc: number | null;
+  spx: number | null;
+}
+
+export interface BenchmarkResult {
+  id: 'btc' | 'gold' | 'spx';
+  label: string;
+  color: string;
+  via: string;
+  stats: SeriesStats | null;
+  /** Your return minus the benchmark's, in percentage points. */
+  edgePts: number | null;
+  rel: Relationship;
+}
+
+export interface Analysis {
+  chart: ChartRow[];
+  you: SeriesStats | null;
+  benchmarks: BenchmarkResult[];
+  coveragePct: number;
+  excluded: string[];
+  movers: ReturnType<typeof contributions>;
+  firstDate: string;
+}
+
+type Status = 'idle' | 'loading' | 'ready' | 'error';
+
+export function useKoku(address: string | null, days: WindowDays) {
+  const [portfolio, setPortfolio] = useState<ApiPortfolio | null>(null);
+  const [history, setHistory] = useState<ApiHistory | null>(null);
+  const [status, setStatus] = useState<Status>('idle');
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // 1. Holdings and PnL for the address.
+  useEffect(() => {
+    setPortfolio(null);
+    setHistory(null);
+    setError(null);
+    if (!address) { setStatus('idle'); return; }
+    let live = true;
+    setStatus('loading');
+    fetchPortfolio(address)
+      .then((p) => { if (live) { setPortfolio(p); setStatus('ready'); } })
+      .catch((e: Error) => { if (live) { setError(e.message); setStatus('error'); } });
+    return () => { live = false; };
+  }, [address]);
+
+  const holdings: Holding[] = useMemo(
+    () => (portfolio?.holdings ?? [])
+      .filter((h) => (h.valueUsd ?? 0) > 0)
+      .sort((a, b) => (b.valueUsd ?? 0) - (a.valueUsd ?? 0)),
+    [portfolio],
+  );
+
+  // 2. Price history for the window: top holdings plus the benchmarks.
+  const historyKeys = useMemo(() => {
+    const keys = new Set<string>();
+    holdings.slice(0, MAX_HOLDINGS_WITH_HISTORY).forEach((h) => keys.add(h.key));
+    BENCHMARKS.forEach((b) => keys.add(b.key));
+    return [...keys];
+  }, [holdings]);
+
+  useEffect(() => {
+    if (!portfolio) return;
+    let live = true;
+    setHistoryLoading(true);
+    fetchHistory(historyKeys, days)
+      .then((h) => { if (live) setHistory(h); })
+      .catch((e: Error) => { if (live) setError(e.message); })
+      .finally(() => { if (live) setHistoryLoading(false); });
+    return () => { live = false; };
+  }, [portfolio, historyKeys, days]);
+
+  // 3. The maths.
+  const analysis: Analysis | null = useMemo(() => {
+    if (!history || holdings.length === 0) return null;
+    const daily: Record<string, DailySeries> = {};
+    for (const [k, pts] of Object.entries(history.series)) daily[k] = toDaily(pts);
+
+    const end = toUtcDate(Date.now());
+    const start = toUtcDate(Date.now() - (days - 1) * 86_400_000);
+    const dates = dateRange(start, end);
+
+    const replay = replayPortfolio(holdings, daily, dates);
+    const youIdx = rebase(replay.values);
+    const you = seriesStats(replay.values);
+
+    const benchValues: Record<string, (number | null)[]> = {};
+    const benchmarks: BenchmarkResult[] = BENCHMARKS.map((b) => {
+      const filled = daily[b.key] ? forwardFill(daily[b.key], dates) : dates.map(() => null);
+      benchValues[b.id] = filled;
+      const stats = seriesStats(filled);
+      return {
+        id: b.id,
+        label: b.label,
+        color: b.color,
+        via: b.via,
+        stats,
+        edgePts: you && stats ? you.totalReturnPct - stats.totalReturnPct : null,
+        rel: relationship(replay.values, filled),
+      };
+    });
+
+    const idx = {
+      gold: rebase(benchValues.gold),
+      btc: rebase(benchValues.btc),
+      spx: rebase(benchValues.spx),
+    };
+    const chart: ChartRow[] = dates.map((date, i) => ({
+      date,
+      you: youIdx[i],
+      gold: idx.gold[i],
+      btc: idx.btc[i],
+      spx: idx.spx[i],
+    }));
+
+    return {
+      chart,
+      you,
+      benchmarks,
+      coveragePct: replay.coveragePct,
+      excluded: replay.excluded,
+      movers: contributions(holdings, daily, dates),
+      firstDate: start,
+    };
+  }, [history, holdings, days]);
+
+  return {
+    status,
+    error,
+    portfolio,
+    holdings,
+    concentration: useMemo(() => concentration(holdings), [holdings]),
+    analysis,
+    historyLoading,
+  };
+}

@@ -1,14 +1,17 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 /** A centred dialog over a blurred backdrop. Esc or a click outside closes it. */
 export default function Sheet({ label, onClose, children, wide = false }: { label: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
     const first = ref.current?.querySelector<HTMLElement>('[data-autofocus], input, button');
     first?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.preventDefault(); onClose(); }
+      if (e.key === 'Escape') { e.preventDefault(); closeRef.current(); }
       if (e.key === 'Tab' && ref.current) {
         // Keep focus inside the dialog.
         const items = [...ref.current.querySelectorAll<HTMLElement>('button, input, a[href], [tabindex]:not([tabindex="-1"])')].filter((el) => !el.hasAttribute('disabled'));
@@ -25,9 +28,9 @@ export default function Sheet({ label, onClose, children, wide = false }: { labe
       document.body.classList.remove('locked');
       prev?.focus?.({ preventScroll: true });
     };
-  }, [onClose]);
+  }, []);
 
-  return (
+  return createPortal(
     <div className="sheet-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div ref={ref} className={`sheet ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={label}>
         <button className="sheet-x" onClick={onClose} aria-label="Close">
@@ -35,6 +38,7 @@ export default function Sheet({ label, onClose, children, wide = false }: { labe
         </button>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

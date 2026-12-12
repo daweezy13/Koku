@@ -113,6 +113,12 @@ export default async function handler(req: Request): Promise<Response> {
       const path = `/onchain/networks/solana/wallets/${address}/trades`;
       const now = Date.now();
       const out: Record<string, unknown> = {};
+      const poolQ = new URL(req.url).searchParams.get('pool');
+      if (poolQ && SOLANA_ADDRESS.test(poolQ)) {
+        const pt = await cg<{ data: { attributes: { tx_from_address: string; kind: string; volume_in_usd: string } }[] }>(
+          `/onchain/networks/solana/pools/${poolQ}/trades`, {}, 0);
+        out.poolTraders = pt.data.slice(0, 15).map((d) => [d.attributes.tx_from_address, d.attributes.kind, Math.round(Number(d.attributes.volume_in_usd))]);
+      }
       for (const [k, params] of [
         ['none', { per_page: 50 }],
         ['day', { from: day(new Date(now - 29 * 86400_000)), to: day(new Date(now)), per_page: 50 }],

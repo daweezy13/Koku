@@ -79,8 +79,9 @@ export default function PaperHands({ regret, summary, holdings }: Props) {
 
       {summary.verdicts.length > 0 && (
         <div className="sales">
+          <p className="sales-hint">Tap a coin to see its price with your buys and sells.</p>
           <div className="sale head">
-            <span>Coin · tap for chart</span><span>Price since</span><span>Sold for</span><span>Worth today</span><span>At the top</span><span />
+            <span>Coin</span><span>Price since</span><span>Sold for</span><span>Worth today</span><span>At the top</span><span />
           </div>
           {summary.verdicts.slice(0, 8).map((v) => {
             const tok = byMint.get(v.mint)!;

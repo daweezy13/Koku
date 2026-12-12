@@ -108,6 +108,25 @@ export default async function handler(req: Request): Promise<Response> {
   if (!SOLANA_ADDRESS.test(address)) return json({ error: 'That is not a Solana address.' }, 400);
 
   try {
+    if (new URL(req.url).searchParams.get('probe') === '1') {
+      // Temporary check of the trades endpoint: no window vs a 29-day window.
+      const path = `/onchain/networks/solana/wallets/${address}/trades`;
+      const now = Date.now();
+      const out: Record<string, unknown> = {};
+      for (const [k, params] of [
+        ['none', { per_page: 50 }],
+        ['day', { from: day(new Date(now - 29 * 86400_000)), to: day(new Date(now)), per_page: 50 }],
+        ['minute', { from: day(new Date(now - 29 * 86400_000)), to: new Date(now).toISOString().slice(0, 16), per_page: 50 }],
+      ] as [string, Record<string, string | number>][]) {
+        try {
+          const b = await cg<TradesResponse>(path, params, 0);
+          out[k] = { count: b.data.length, first: b.data[0]?.attributes.block_timestamp ?? null, params };
+        } catch (e) {
+          out[k] = { error: e instanceof Error ? e.message : String(e), params };
+        }
+      }
+      return json(out);
+    }
     const { trades, partial } = await fetchTrades(address);
 
     const byMint = new Map<string, Acc>();

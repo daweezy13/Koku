@@ -117,7 +117,7 @@ export default function PaperHands({ regret, summary, holdings }: Props) {
             </div>
           </div>
           <p className="ladder-total">
-            This ladder would have left you <b className={ladderTotal >= 0 ? 'up' : 'down'}>{signedUsd(ladderTotal)}</b> {ladderTotal >= 0 ? 'better off' : 'worse off'} than what you actually did.
+            This ladder would have left you <b className={ladderTotal >= 0 ? 'up' : 'down'}>{usd(Math.abs(ladderTotal), { compact: true })}</b> {ladderTotal >= 0 ? 'better off' : 'worse off'} than what you actually did.
           </p>
           <div className="rungs">
             {ladders.map((l) => (

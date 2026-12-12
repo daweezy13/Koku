@@ -67,7 +67,8 @@ export default function Landing({ onAddress }: { onAddress: (a: string) => void 
         <ul className="landing-points">
           <li><span>01</span>Read-only. Koku never asks you to sign anything.</li>
           <li><span>02</span>Benchmarks you can hold on Solana: PAXG gold and SPYx S&amp;P 500.</li>
-          <li><span>03</span>Volatility, drawdown, Sharpe and beta, in plain words.</li>
+          <li><span>03</span>Paper hands report: what every coin you sold would be worth today.</li>
+          <li><span>04</span>Your rank against each coin’s top 50 traders, and a card to post on X.</li>
         </ul>
       </div>
     </section>

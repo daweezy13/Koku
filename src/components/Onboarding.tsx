@@ -199,7 +199,7 @@ function ExitVisual() {
   ];
   return (
     <div className="tv tv-exit">
-      <div className="tv-head"><span>Your exits saved you</span><b>$1,420</b></div>
+      <div className="tv-head"><span>Your exits saved you</span><b>$380</b></div>
       {rows.map((r, i) => (
         <div key={r.c} className="tv-row" style={{ animationDelay: `${120 + i * 90}ms` }}>
           <b>{r.c}</b><span>{r.sold}</span><span className={r.good ? 'up' : 'down'}>{r.now}</span>

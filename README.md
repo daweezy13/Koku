@@ -89,7 +89,7 @@ npm run build   # type-check and production build
 | Name | Where | What |
 | --- | --- | --- |
 | `COINGECKO_API_KEY` | server only | Your Coingecko Pro API key. Never commit it. |
-| `VITE_DEMO_ADDRESS` | browser, optional | A public Solana address for the "Try a demo wallet" button |
+| `VITE_DEMO_ADDRESS` | browser, optional | Overrides the public Solana address behind the "Try a demo wallet" button |
 
 ## Deploy
 

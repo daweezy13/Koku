@@ -2,7 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { connectWallet, isSolanaAddress } from '../lib/wallet';
 import { BENCHMARKS, YOU_COLOR } from '../lib/benchmarks';
 
-const DEMO = (import.meta.env.VITE_DEMO_ADDRESS as string | undefined)?.trim() || null;
+// A busy public trading wallet, so the demo shows every feature. Override with VITE_DEMO_ADDRESS.
+const DEMO = (import.meta.env.VITE_DEMO_ADDRESS as string | undefined)?.trim() || 'FHpcNSe6tb2n15bAdq4BkeYWGyZKFD7yLYrH92ng7wCT';
 
 export default function Landing({ onAddress }: { onAddress: (a: string) => void }) {
   const [input, setInput] = useState('');

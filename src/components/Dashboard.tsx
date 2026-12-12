@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { useKoku, Analysis, BenchmarkResult } from '../lib/useKoku';
 import { WINDOWS, YOU_COLOR, type WindowDays } from '../lib/benchmarks';
-import { amount, pct, shortAddress, signedUsd, tone, usd } from '../lib/format';
+import { amount, pct, price, shortAddress, signedUsd, tone, usd } from '../lib/format';
 import { useCountUp } from '../lib/useCountUp';
 import RaceChart from './RaceChart';
 import PaperHands, { paperScore, useRegretSummary } from './PaperHands';
@@ -531,7 +531,7 @@ function Holdings({ state }: { state: State }) {
             >
               <div className="h-main">
                 <b><i className="swatch" style={{ background: colorOf.get(key) }} />{h.symbol}</b>
-                <span className="muted">{amount(h.amount)} · {usd(h.priceUsd)}</span>
+                <span className="muted">{amount(h.amount)} · {price(h.priceUsd)}</span>
               </div>
               <div className="h-alloc"><span className="grow" style={{ width: `${share}%`, animationDelay: `${i * 30}ms` }} /></div>
               <div className="h-val">

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { BRAND } from '../lib/brand';
 import type { ApiHolding, ApiRegret } from '../lib/api';
 import { ladder, LADDERS, summarize, type RegretSummary, type RegretToken } from '../lib/regret';
 import { price, signedUsd, usd } from '../lib/format';
@@ -170,7 +171,7 @@ function ScoreRing({ summary }: { summary: RegretSummary }) {
     <svg viewBox="0 0 120 120" width="132" height="132" aria-label={`Sold early score ${score} out of 100`}>
       <circle cx="60" cy="60" r={r} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="10" />
       <circle
-        cx="60" cy="60" r={r} fill="none" stroke={score > 50 ? '#ff8a80' : '#b9f46a'} strokeWidth="10" strokeLinecap="round"
+        cx="60" cy="60" r={r} fill="none" stroke={score > 50 ? BRAND.down : BRAND.gold400} strokeWidth="10" strokeLinecap="round"
         strokeDasharray={`${(score / 100) * c} ${c}`} transform="rotate(-90 60 60)" className="ring-arc"
       />
       <text x="60" y="58" textAnchor="middle" className="ring-num">{score}</text>
@@ -196,7 +197,7 @@ function Spark({ tok }: { tok: RegretToken }) {
     <svg className="spark" viewBox={`0 0 ${W} ${H}`} width={W} height={H} aria-hidden="true">
       <path d={d} fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="1.4" />
       {tok.sells.filter((s) => s.t >= t0).map((s) => (
-        <circle key={s.tx} cx={x(Math.min(s.t, t1))} cy={y(Math.min(Math.max(s.priceUsd, lo), hi))} r="2.6" fill="#ff8a80" />
+        <circle key={s.tx} cx={x(Math.min(s.t, t1))} cy={y(Math.min(Math.max(s.priceUsd, lo), hi))} r="2.6" fill={BRAND.down} />
       ))}
     </svg>
   );

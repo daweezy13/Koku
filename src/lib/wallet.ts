@@ -34,3 +34,6 @@ export async function disconnectWallet(): Promise<void> {
 }
 
 export const isSolanaAddress = (s: string) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s.trim());
+
+// A busy public trading wallet, so the demo shows every feature. Override with VITE_DEMO_ADDRESS.
+export const DEMO_ADDRESS = (import.meta.env.VITE_DEMO_ADDRESS as string | undefined)?.trim() || 'FHpcNSe6tb2n15bAdq4BkeYWGyZKFD7yLYrH92ng7wCT';

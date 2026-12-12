@@ -1,24 +1,45 @@
-// Koku's mark: a K whose upper arm is a rising price line ending in a live dot.
-export function LogoMark({ size = 28 }: { size?: number }) {
+import { BRAND } from '../lib/brand';
+
+// Koku's mark: three gold bars rising to a price line that ends in a live dot.
+const BARS: [x: number, top: number, bottom: number][] = [[8, 40, 57], [20, 32, 53], [32, 24, 49]];
+const W = 7;
+const D = 4;
+
+export function MarkShapes({ id = 'kk' }: { id?: string }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" className="logo-mark">
+    <>
       <defs>
-        <linearGradient id="kk-tile" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#1b1f24" />
-          <stop offset="1" stopColor="#0c0e11" />
+        <linearGradient id={`${id}-f`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={BRAND.gold400} />
+          <stop offset="1" stopColor={BRAND.gold500} />
         </linearGradient>
-        <linearGradient id="kk-line" x1="0" y1="1" x2="1" y2="0">
-          <stop offset="0" stopColor="#7ee2a8" />
-          <stop offset="1" stopColor="#c6f57a" />
+        <linearGradient id={`${id}-s`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#E8950A" />
+          <stop offset="1" stopColor={BRAND.gold600} />
         </linearGradient>
       </defs>
-      <rect x="0.5" y="0.5" width="31" height="31" rx="9" fill="url(#kk-tile)" stroke="rgba(255,255,255,0.12)" />
-      <g fill="none" stroke="url(#kk-line)" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M10 8.5v15" />
-        <path d="M10 18.5l4.2-4.2 2.6 2.4 4.9-6.2" />
-        <path d="M14.6 18.2l6.4 5.3" />
+      {BARS.map(([x, t, b], i) => (
+        <g key={i} className="mark-bar" style={{ animationDelay: `${i * 70}ms` }}>
+          <path d={`M${x} ${t}h${W}v${b - t}h-${W}z`} fill={`url(#${id}-f)`} />
+          <path d={`M${x + W} ${t}v${b - t}h-${W}z`} fill="#000" opacity="0.1" />
+          <path d={`M${x} ${t}l${D} -${D}h${W}l-${D} ${D}z`} fill={BRAND.gold300} />
+          <path d={`M${x + W} ${t}l${D} -${D}v${b - t}l-${D} ${D}z`} fill={`url(#${id}-s)`} />
+        </g>
+      ))}
+      <g className="mark-bar" style={{ animationDelay: '210ms' }}>
+        <path d="M45 45V20l6-7v26z" fill={`url(#${id}-f)`} />
+        <path d="M51 39V13l-6 32z" fill="#000" opacity="0.1" />
       </g>
-      <circle cx="22.2" cy="9.9" r="2.1" fill="#c6f57a" className="logo-dot" />
+      <circle cx="52" cy="11" r="2.4" fill={BRAND.gold400} className="logo-dot" />
+    </>
+  );
+}
+
+export function LogoMark({ size = 30, tile = false }: { size?: number; tile?: boolean }) {
+  return (
+    <svg width={size} height={size} viewBox={tile ? '0 0 64 64' : '6 6 50 54'} aria-hidden="true" className="logo-mark">
+      {tile && <rect width="64" height="64" rx="14" fill={BRAND.ink900} />}
+      <MarkShapes />
     </svg>
   );
 }

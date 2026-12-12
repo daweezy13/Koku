@@ -1,3 +1,5 @@
+import { BRAND } from './brand';
+
 // Every benchmark comes from Coingecko, priced in USD. The S&P 500 is tracked
 // through SPYx, the tokenized S&P 500 ETF that trades on Solana, and gold
 // through PAX Gold, a token backed by one troy ounce of gold each.
@@ -11,12 +13,12 @@ export interface Benchmark {
 }
 
 export const BENCHMARKS: Benchmark[] = [
-  { key: 'coin:pax-gold', id: 'gold', label: 'Gold', short: 'Gold', color: '#e9c46a', via: 'PAX Gold (PAXG)' },
-  { key: 'coin:bitcoin', id: 'btc', label: 'Bitcoin', short: 'BTC', color: '#f7931a', via: 'Bitcoin (BTC)' },
-  { key: 'coin:sp500-xstock', id: 'spx', label: 'S&P 500', short: 'S&P', color: '#8ab4ff', via: 'SP500 xStock (SPYx) on Solana' },
+  { key: 'coin:pax-gold', id: 'gold', label: 'Gold', short: 'Gold', color: BRAND.champagne, via: 'PAX Gold (PAXG)' },
+  { key: 'coin:bitcoin', id: 'btc', label: 'Bitcoin', short: 'BTC', color: BRAND.ember, via: 'Bitcoin (BTC)' },
+  { key: 'coin:sp500-xstock', id: 'spx', label: 'S&P 500', short: 'S&P', color: BRAND.sky, via: 'SP500 xStock (SPYx) on Solana' },
 ];
 
-export const YOU_COLOR = '#b9f46a';
+export const YOU_COLOR = BRAND.gold400;
 
 export const WINDOWS = [
   { days: 30, label: '30D', long: 'the last 30 days' },

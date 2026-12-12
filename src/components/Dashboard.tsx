@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { SERIES_COLORS } from '../lib/brand';
 import type { useKoku, Analysis, BenchmarkResult } from '../lib/useKoku';
 import { WINDOWS, YOU_COLOR, type WindowDays } from '../lib/benchmarks';
 import { amount, pct, price, shortAddress, signedUsd, tone, usd } from '../lib/format';
@@ -498,7 +499,7 @@ function Movers({ analysis, windowLong }: { analysis: Analysis; windowLong: stri
 
 /* ---------- Holdings ---------- */
 
-const SLICE_COLORS = ['#b9f46a', '#8ab4ff', '#e9c46a', '#7ee2a8', '#f7931a', '#c4a5ff', '#ff8a80', '#5fd4d0'];
+const SLICE_COLORS = SERIES_COLORS;
 
 function Holdings({ state }: { state: State }) {
   const [hover, setHover] = useState<string | null>(null);

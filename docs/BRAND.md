@@ -1,0 +1,41 @@
+# Koku brand
+
+## Logo
+Three gold bars rising to a price line that ends in a live dot. Files:
+`public/koku-mark.svg` (mark on its navy tile) and `src/components/Logo.tsx`
+(the mark in code). The wordmark is "koku" in lowercase Geist SemiBold.
+Keep the mark on Ink 900 or darker. Leave space around it at least as wide as one bar.
+
+## Palette
+Navy for surfaces, gold for the one thing that matters on each screen, ivory for text.
+Gold is reserved for the brand, primary actions and "your portfolio". The three
+benchmarks use data colours that never compete with it.
+
+| Role | Name | Hex |
+| --- | --- | --- |
+| Page background | Ink 950 | `#060A13` |
+| Brand navy, logo tile | Ink 900 | `#0B1220` |
+| Cards | Ink 800 | `#111A2B` |
+| Raised surfaces | Ink 700 | `#1A2438` |
+| Highlight | Gold 200 | `#FFE3A1` |
+| Bar tops | Gold 300 | `#FFD772` |
+| **Primary: buttons, your portfolio, focus** | **Gold 400** | **`#FFC53D`** |
+| Pressed, gradients | Gold 500 | `#F2A10F` |
+| Bar sides, shadows | Gold 600 | `#C57406` |
+| Text | Ivory | `#F5F1E8` |
+| Secondary text | Slate 300 | `#A9B2C3` |
+| Labels, axes | Slate 500 | `#6E7891` |
+| Gains | Up | `#5ED4A0` |
+| Losses | Down | `#FF7B72` |
+| Gold (PAXG) benchmark | Champagne | `#E6DAB4` |
+| Bitcoin benchmark | Ember | `#FF8A4C` |
+| S&P 500 benchmark | Sky | `#7FA8FF` |
+| Extra series | Lilac | `#B49CFF` |
+
+The same values live in `src/lib/brand.ts` (for charts and the share card) and as
+CSS variables at the top of `src/styles.css`. Change a colour in all three places.
+
+## Type
+- Headlines: Newsreader, regular, with italics for the one word that carries the point.
+- Interface: Geist.
+- Numbers: Geist Mono.

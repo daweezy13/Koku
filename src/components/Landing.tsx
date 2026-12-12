@@ -1,11 +1,13 @@
 import { useState, type FormEvent } from 'react';
-import { connectWallet, isSolanaAddress } from '../lib/wallet';
-import { BENCHMARKS, YOU_COLOR } from '../lib/benchmarks';
+import { connectWallet, DEMO_ADDRESS, isSolanaAddress } from '../lib/wallet';
+import { PhantomGlyph } from './icons';
+import { BENCHMARKS } from '../lib/benchmarks';
+import RaceArt from './RaceArt';
+import type { Profile } from '../lib/profile';
 
-// A busy public trading wallet, so the demo shows every feature. Override with VITE_DEMO_ADDRESS.
-const DEMO = (import.meta.env.VITE_DEMO_ADDRESS as string | undefined)?.trim() || 'FHpcNSe6tb2n15bAdq4BkeYWGyZKFD7yLYrH92ng7wCT';
+const DEMO = DEMO_ADDRESS;
 
-export default function Landing({ onAddress }: { onAddress: (a: string) => void }) {
+export default function Landing({ onAddress, onTour, profile }: { onAddress: (a: string) => void; onTour: () => void; profile: Profile | null }) {
   const [input, setInput] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
@@ -34,13 +36,26 @@ export default function Landing({ onAddress }: { onAddress: (a: string) => void 
       <section className="hero">
         <div className="sky" aria-hidden="true"><i className="stars" /><i className="horizon" /></div>
         <div className="hero-copy">
-          <p className="kicker"><span className="kicker-dot" />Built on Solana · Data by Coingecko API</p>
+          {profile ? (
+            <div className="welcome">
+              <p className="kicker"><span className="kicker-dot" />Welcome back, {profile.name}</p>
+              {profile.wallets.length > 0 && (
+                <div className="wallet-chips">
+                  {profile.wallets.map((w) => (
+                    <button key={w.address} className="wallet-chip" onClick={() => onAddress(w.address)}><i />{w.label}</button>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
+            <p className="kicker"><span className="kicker-dot" />Built on Solana · Data by Coingecko API</p>
+          )}
           <h1 className="display">
             Is your portfolio <em>actually</em> beating gold?
           </h1>
           <p className="lede">
             Koku replays what you hold today against gold, Bitcoin and the S&amp;P 500, reviews every exit you made,
-            and ranks you against each coin’s best traders. Read-only, no sign-up.
+            and ranks you against each coin’s best traders. Read-only, no sign-up needed.
           </p>
 
           <form className="address-form" onSubmit={submit}>
@@ -56,9 +71,16 @@ export default function Landing({ onAddress }: { onAddress: (a: string) => void 
             {DEMO && <button className="btn btn-ghost" type="button" onClick={() => onAddress(DEMO)}>Launch demo</button>}
           </form>
           {error && <p className="form-error" role="alert">{error}</p>}
-          <button className="link-btn" onClick={connect} disabled={connecting}>
-            <PhantomGlyph /> {connecting ? 'Connecting…' : 'Or connect Phantom'}
-          </button>
+          <div className="hero-links">
+            <button className="link-btn" onClick={connect} disabled={connecting}>
+              <PhantomGlyph /> {connecting ? 'Connecting…' : 'Or connect Phantom'}
+            </button>
+            <span className="hero-links-sep" aria-hidden="true" />
+            <button className="link-btn" onClick={onTour}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M10 8.5l5.5 3.5-5.5 3.5z" fill="currentColor" stroke="none" /></svg>
+              Take the 30-second tour
+            </button>
+          </div>
         </div>
 
         <figure className="preview" aria-label="Example of the Koku overview">
@@ -101,6 +123,7 @@ export default function Landing({ onAddress }: { onAddress: (a: string) => void 
         {DEMO && (
           <div className="features-cta">
             <button className="btn btn-primary" onClick={() => onAddress(DEMO)}>Launch the demo</button>
+            <button className="btn btn-ghost" onClick={onTour}>Take the tour</button>
           </div>
         )}
       </section>
@@ -115,37 +138,3 @@ const FEATURES = [
   { title: 'Leaderboard', text: 'Your realized profit and entry price ranked against each coin’s 50 most profitable traders.' },
   { title: 'Holdings', text: 'What you hold now and Coingecko’s read of realized and unrealized PnL.' },
 ];
-
-// Decorative only: abstract lines that echo the chart inside. No data.
-function RaceArt() {
-  const lines = [
-    { c: BENCHMARKS[0].color, d: 'M0 230 C 120 220, 220 200, 320 190 S 520 170, 640 150' },
-    { c: BENCHMARKS[1].color, d: 'M0 240 C 100 260, 200 140, 320 170 S 520 90, 640 110' },
-    { c: BENCHMARKS[2].color, d: 'M0 235 C 140 225, 240 215, 360 195 S 540 175, 640 165' },
-    { c: YOU_COLOR, d: 'M0 238 C 110 250, 210 160, 330 150 S 520 70, 640 40' },
-  ];
-  return (
-    <svg className="race-art" viewBox="0 0 640 280" preserveAspectRatio="none" aria-hidden="true">
-      <defs>
-        <linearGradient id="fade" x1="0" x2="1">
-          <stop offset="0" stopColor="#000" stopOpacity="0" />
-          <stop offset="0.25" stopColor="#fff" stopOpacity="1" />
-        </linearGradient>
-        <mask id="m"><rect width="640" height="280" fill="url(#fade)" /></mask>
-      </defs>
-      <g mask="url(#m)">
-        {lines.map((l, i) => (
-          <path key={i} d={l.d} stroke={l.c} className={i === 3 ? 'race-you' : 'race-line'} style={{ animationDelay: `${i * 0.18}s` }} />
-        ))}
-      </g>
-    </svg>
-  );
-}
-
-function PhantomGlyph() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-      <path fill="currentColor" d="M12 2C6.5 2 3 6.6 3 12.2V20c0 .9 1 1.4 1.7.8l1.6-1.3c.4-.3.9-.3 1.3 0l1.7 1.4c.4.3.9.3 1.3 0l1.7-1.4c.4-.3.9-.3 1.3 0l1.7 1.4c.4.3.9.3 1.3 0l1.6-1.3c.4-.3.9-.3 1.3 0l.5.4c.7.6 1.7.1 1.7-.8v-7C21 6.6 17.5 2 12 2Zm-3 10.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm6 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Z" />
-    </svg>
-  );
-}

@@ -12,13 +12,17 @@ export interface CardInput {
 
 const WINDOW_LABEL: Record<number, string> = { 30: '30 days', 90: '90 days', 180: '6 months', 365: '12 months' };
 const EDGES = [
-  { id: 'gold', label: 'Gold', color: '#e9c46a' },
-  { id: 'btc', label: 'Bitcoin', color: '#f7931a' },
-  { id: 'spx', label: 'S&P 500', color: '#8ab4ff' },
+  { id: 'gold', label: 'Gold', color: '#e6dab4' },
+  { id: 'btc', label: 'Bitcoin', color: '#ff8a4c' },
+  { id: 'spx', label: 'S&P 500', color: '#7fa8ff' },
 ] as const;
 
-const UP = '#b9f46a';
-const DOWN = '#ff7a7a';
+// Brand palette (docs/BRAND.md).
+const UP = '#5ed4a0';
+const DOWN = '#ff7b72';
+const GOLD = '#ffc53d';
+const INK = '#0b1220';
+const IVORY = '#f5f1e8';
 
 function num(v: string | null, lo: number, hi: number): number | null {
   if (v === null || v.trim() === '') return null;
@@ -86,8 +90,8 @@ export function cardTree(c: CardInput, host: string): El {
               fontSize: 18,
               padding: '6px 12px',
               borderRadius: 999,
-              color: e.pts === null ? 'rgba(255,255,255,0.5)' : good ? '#0b0d10' : '#fff',
-              background: e.pts === null ? 'rgba(255,255,255,0.08)' : good ? UP : 'rgba(255,122,122,0.25)',
+              color: e.pts === null ? 'rgba(255,255,255,0.5)' : good ? INK : '#fff',
+              background: e.pts === null ? 'rgba(255,255,255,0.08)' : good ? UP : 'rgba(255,123,114,0.25)',
             },
             e.pts === null ? 'n/a' : good ? 'WON' : 'LOST',
           ),
@@ -125,15 +129,19 @@ export function cardTree(c: CardInput, host: string): El {
       height: '100%',
       flexDirection: 'column',
       padding: '42px 60px 36px',
-      backgroundColor: '#0b0d10',
-      backgroundImage: 'radial-gradient(circle at 18% 0%, rgba(185,244,106,0.18), transparent 46%), radial-gradient(circle at 100% 100%, rgba(138,180,255,0.16), transparent 50%)',
-      color: '#f4f5f0',
+      backgroundColor: INK,
+      backgroundImage: 'radial-gradient(circle at 18% 0%, rgba(255,197,61,0.16), transparent 46%), radial-gradient(circle at 100% 100%, rgba(127,168,255,0.14), transparent 50%)',
+      color: IVORY,
     },
     [
       div({ alignItems: 'center', justifyContent: 'space-between', fontSize: 26, color: 'rgba(255,255,255,0.62)' }, [
-        div({ alignItems: 'center', fontSize: 34, color: '#f4f5f0', letterSpacing: -0.5 }, [
-          div({ width: 18, height: 18, borderRadius: 999, background: UP, marginRight: 14 }),
-          'Koku',
+        div({ alignItems: 'center', fontSize: 36, color: IVORY, letterSpacing: -1 }, [
+          div({ alignItems: 'flex-end', marginRight: 14, gap: 4 }, [
+            div({ width: 9, height: 14, background: GOLD, borderRadius: 2 }),
+            div({ width: 9, height: 21, background: GOLD, borderRadius: 2 }),
+            div({ width: 9, height: 28, background: GOLD, borderRadius: 2 }),
+          ]),
+          'koku',
         ]),
         div({}, `Solana wallet · last ${windowLabel(c.days)}`),
       ]),

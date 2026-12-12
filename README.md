@@ -4,9 +4,16 @@
 
 Koku reads any Solana wallet, prices every token with the Coingecko API, and races the portfolio against three benchmarks over 30 days, 90 days, 6 months or a year. It shows who is winning, by how many points, and at what risk: volatility, max drawdown, Sharpe, beta and correlation, concentration, and which holdings drove the result.
 
+Then it gets personal:
+
+- **Paper hands report.** Every coin the wallet sold in the last six months, priced at what the sale got, what those tokens are worth today, and what they would have fetched at their later top. A score from 0 to 100 says how much of what you sold you sold too early.
+- **Exit ladder what-ifs.** Pick a ladder (cautious 1.5x/2x/3x, balanced 2x/5x/10x, degen 5x/10x/25x) and Koku replays every coin you bought against its daily highs: which rungs would have filled and how much better or worse off you'd be than what you actually did.
+- **You vs the top traders.** For each coin you traded, your rank against Coingecko's 50 most profitable wallets on it, and how many of them paid more per token than you.
+- **A share card for X.** One tap posts your scorecard with a generated 1200×630 card: your return, the points won or lost against each benchmark, and your paper hands tax. The link carries numbers only, never the wallet address.
+
 Built for **Long Tail: a Coingecko API Hackathon on Solana**, Trading & Financial Markets track.
 
-> Live app: _add the Vercel link here_
+> Live app: https://koku-amber.vercel.app
 > Demo video (3 min): _add the link here_
 
 ## Screenshots
@@ -19,12 +26,17 @@ _Add 2–4 screenshots or GIFs to `docs/` and link them here._
 2. The server route `/api/portfolio` pulls the wallet's token balances and onchain PnL from Coingecko.
 3. `/api/history` pulls daily prices for the top holdings and the three benchmarks.
 4. The browser replays the portfolio over the chosen window and compares it, rebased to 100, with each benchmark.
+5. `/api/regret` pulls six months of the wallet's swaps and daily candles for the coins it traded most, for the paper hands report and the ladder.
+6. `/api/rivals` pulls each traded coin's top traders, so the wallet can be ranked against them.
+7. `/s` serves the share link's preview tags, and `/api/card` draws the card picture at the edge.
 
 ### Method, stated plainly
 
 - **Today's amounts held fixed.** The chart answers "if I had held exactly this bag for the whole window, how would it have done?" It does not reconstruct past trades. Realized and unrealized PnL from Coingecko's onchain PnL endpoint are shown separately.
 - **No backfilling.** A token with no price on the window's first day is left out of the replay rather than guessed at, and the chart says what share of the bag it covers.
 - **Benchmarks:** Gold is PAX Gold (`pax-gold`), Bitcoin is `bitcoin`, and the S&P 500 is SPYx (`sp500-xstock`), the tokenized S&P 500 tracker, so all three are priced from the same Coingecko source as the bag.
+- **Paper hands:** a swap from a token into SOL or a stablecoin is a sell, the reverse is a buy. "At the top" values each sale at the highest daily high after it. Anomalous trades flagged by Coingecko are skipped.
+- **Ladders:** each rung sells a quarter of what was bought, at that multiple of the average entry price, on the first day the daily high reaches it; the last quarter is held at today's price. "Actual" is what you sold since your first buy plus what you hold today.
 - **Stats:** daily simple returns, volatility annualized with √365, Sharpe with a 0% risk-free rate, beta and correlation over days both series have.
 
 ## How Coingecko API is used
@@ -37,18 +49,23 @@ All market data comes from the Coingecko Pro API, called only from server routes
 | `GET /onchain/wallets/{address}/pnl?networks=solana` | Realized and unrealized PnL, per token |
 | `GET /coins/{id}/market_chart` | Daily history for coins with a Coingecko id and for the benchmarks |
 | `GET /coins/solana/contract/{mint}/market_chart` | Daily history for SPL tokens priced by mint address |
+| `GET /onchain/networks/solana/wallets/{address}/trades` | Six months of the wallet's swaps, read in 29-day windows, for the paper hands report and the ladders |
+| `GET /onchain/networks/solana/pools/{pool}/ohlcv/day` | Daily highs and closes for each traded coin, from its most-used pool |
+| `GET /onchain/networks/solana/tokens/{mint}/top_traders` | The 50 most profitable traders on each coin the wallet traded |
 
-Responses are cached in memory and at the edge (60 seconds for balances, 15 minutes for history) to stay well inside rate limits. "Data by Coingecko API" is shown on every screen that shows data.
+Responses are cached in memory and at the edge (60 seconds for balances, 10 to 30 minutes for trades, candles, top traders and history) to stay well inside rate limits. "Data by Coingecko API" is shown on every screen that shows data.
 
 ## How Solana is used
 
 - The portfolio is read **onchain** from a Solana wallet address.
 - Users can **connect a Solana wallet** (Phantom or any injected wallet) to load their own address. The connection is read only: Koku never asks to sign or send anything.
 - Every holding is a Solana asset, identified by its SPL mint.
+- The paper hands report and the ladders are built from the wallet's own onchain swaps on Solana DEXes, priced at the pools they traded in.
+- The trader ranking compares the wallet with other Solana wallets trading the same SPL tokens.
 
 ## What's new since Dec 1
 
-Everything in this repository was written during the hackathon, starting Dec 12 2026: the Coingecko data layer, the portfolio replay and risk analytics, the benchmark race and the whole interface.
+Everything in this repository was written during the hackathon, starting Dec 12 2026: the Coingecko data layer, the portfolio replay and risk analytics, the benchmark race, the paper hands report and exit ladders, the top trader ranking, the share card and the whole interface.
 
 ## Run it locally
 
@@ -80,7 +97,7 @@ Import the repo into Vercel, set `COINGECKO_API_KEY` in the project's environmen
 
 ## Stack
 
-Vite, React 18, TypeScript, Recharts, Vitest, Vercel Edge Functions.
+Vite, React 18, TypeScript, Recharts, Vitest, Vercel Edge Functions, @vercel/og for the share card.
 
 ## Disclaimer
 

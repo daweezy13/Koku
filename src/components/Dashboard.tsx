@@ -3,6 +3,10 @@ import type { useKoku, Analysis, BenchmarkResult } from '../lib/useKoku';
 import { WINDOWS, YOU_COLOR, type WindowDays } from '../lib/benchmarks';
 import { amount, pct, shortAddress, signedUsd, tone, usd } from '../lib/format';
 import RaceChart from './RaceChart';
+import PaperHands, { useRegretSummary } from './PaperHands';
+import Rivals from './Rivals';
+import { useRegret, useRivals } from '../lib/useExtras';
+import type { RegretSummary } from '../lib/regret';
 
 type State = ReturnType<typeof useKoku>;
 
@@ -15,12 +19,21 @@ interface Props {
 
 export default function Dashboard({ address, days, onDays, state }: Props) {
   const { status, error, portfolio, holdings, analysis, historyLoading, concentration } = state;
+  const regret = useRegret(status === 'ready' ? address : null);
+  const summary = useRegretSummary(regret.data);
+  const rivals = useRivals(address, portfolio);
 
   if (status === 'loading') return <Loading label="Reading the wallet on Solana" />;
   if (status === 'error') return <Problem message={error ?? 'Something went wrong.'} />;
   if (!portfolio) return null;
   if (holdings.length === 0) {
-    return <Problem message={`${shortAddress(address)} holds no priced tokens on Solana worth over $1.`} />;
+    return (
+      <div className="dash">
+        <Problem message={`${shortAddress(address)} holds no priced tokens on Solana worth over $1 right now.`} />
+        <PaperHands regret={regret} summary={summary} holdings={portfolio.holdings} />
+        <Rivals {...rivals} />
+      </div>
+    );
   }
 
   const windowLabel = WINDOWS.find((w) => w.days === days)!.label;
@@ -36,7 +49,7 @@ export default function Dashboard({ address, days, onDays, state }: Props) {
           <WindowPicker days={days} onDays={onDays} />
         </div>
         {analysis ? <Verdict analysis={analysis} windowLabel={windowLabel} /> : <Loading label="Lining up the price history" inline />}
-        {analysis && <ShareButton analysis={analysis} windowLabel={windowLabel} />}
+        {analysis && <ShareButton analysis={analysis} days={days} windowLabel={windowLabel} summary={summary} />}
       </section>
 
       {analysis && (
@@ -55,6 +68,9 @@ export default function Dashboard({ address, days, onDays, state }: Props) {
               </p>
             )}
           </section>
+
+          <PaperHands regret={regret} summary={summary} holdings={portfolio.holdings} />
+          <Rivals {...rivals} />
 
           <div className="grid-2">
             <RiskPanel analysis={analysis} concentration={concentration} />
@@ -105,17 +121,37 @@ function Verdict({ analysis, windowLabel }: { analysis: Analysis; windowLabel: s
   );
 }
 
-function ShareButton({ analysis, windowLabel }: { analysis: Analysis; windowLabel: string }) {
+function ShareButton({ analysis, days, windowLabel, summary }: { analysis: Analysis; days: WindowDays; windowLabel: string; summary: RegretSummary | null }) {
   if (!analysis.you) return null;
-  const parts = analysis.benchmarks
-    .filter((b) => b.edgePts !== null)
-    .map((b) => `${b.edgePts! > 0 ? '✅' : '❌'} vs ${b.label}: ${pct(b.edgePts, 1)} pts`);
-  const text = `My Solana bag over ${windowLabel}: ${pct(analysis.you.totalReturnPct)}\n${parts.join('\n')}\n\nMeasured with Koku. Data by Coingecko API.`;
-  const href = `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(window.location.origin)}`;
+  const q = new URLSearchParams();
+  q.set('d', String(days));
+  q.set('r', analysis.you.totalReturnPct.toFixed(1));
+  for (const b of analysis.benchmarks) if (b.edgePts !== null) q.set(b.id, b.edgePts.toFixed(1));
+  const paperCost = summary ? summary.costUsd - summary.savedUsd : null;
+  if (paperCost !== null && summary!.verdicts.length > 0) q.set('ph', Math.round(paperCost).toString());
+  const cardUrl = `${window.location.origin}/s?${q.toString()}`;
+  const won = analysis.benchmarks.filter((b) => b.edgePts !== null && b.edgePts > 0).length;
+  const lines = [
+    `My Solana bag ${analysis.you.totalReturnPct >= 0 ? 'made' : 'lost'} ${pct(Math.abs(analysis.you.totalReturnPct), 1, false)} over ${windowLabel} and beat ${won} of 3: gold, Bitcoin and the S&P 500.`,
+  ];
+  if (paperCost !== null && summary!.verdicts.length > 0 && paperCost > 0) lines.push(`Paper hands tax: ${usd(paperCost, { compact: true })}.`);
+  lines.push('Race your wallet on Koku.');
+  const href = `https://x.com/intent/post?text=${encodeURIComponent(lines.join(' '))}&url=${encodeURIComponent(cardUrl)}`;
   return (
-    <a className="btn btn-quiet share" href={href} target="_blank" rel="noopener noreferrer">
-      Share your scorecard on X
-    </a>
+    <div className="share-row">
+      <a className="btn share" href={href} target="_blank" rel="noopener noreferrer">
+        <XMark /> Post your scorecard
+      </a>
+      <a className="btn btn-quiet sm" href={`/api/card?${q.toString()}`} target="_blank" rel="noopener noreferrer">Preview card</a>
+    </div>
+  );
+}
+
+function XMark() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+      <path d="M18.9 2H22l-6.8 7.8L23 22h-6.2l-4.8-6.3L6.4 22H3.3l7.3-8.3L1 2h6.3l4.4 5.8L18.9 2Zm-1.1 18h1.7L6.3 3.9H4.5L17.8 20Z" />
+    </svg>
   );
 }
 

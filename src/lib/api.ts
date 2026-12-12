@@ -50,3 +50,36 @@ export const fetchPortfolio = (address: string) =>
 
 export const fetchHistory = (keys: string[], days: number) =>
   get<ApiHistory>(`/api/history?days=${days}&keys=${keys.map(encodeURIComponent).join(',')}`);
+
+export interface ApiRegret {
+  address: string;
+  windowDays: number;
+  tradeCount: number;
+  partial: boolean;
+  tokens: import('./regret').RegretToken[];
+  errors: Record<string, string>;
+  fetchedAt: string;
+}
+
+export interface ApiRival {
+  address: string;
+  label: string | null;
+  realizedUsd: number | null;
+  unrealizedUsd: number | null;
+  avgBuyUsd: number | null;
+  avgSellUsd: number | null;
+  boughtUsd: number | null;
+  soldUsd: number | null;
+}
+
+export interface ApiRivals {
+  rivals: Record<string, ApiRival[]>;
+  errors: Record<string, string>;
+  fetchedAt: string;
+}
+
+export const fetchRegret = (address: string) =>
+  get<ApiRegret>(`/api/regret?address=${encodeURIComponent(address)}`);
+
+export const fetchRivals = (mints: string[]) =>
+  get<ApiRivals>(`/api/rivals?mints=${mints.map(encodeURIComponent).join(',')}`);

@@ -893,15 +893,6 @@ body.locked { overflow: hidden; }
 }
 .chart-share-pop button { text-align: left; padding: 8px 10px; border-radius: 8px; border: 0; background: none; color: var(--text-2); font: 13px var(--sans); cursor: pointer; }
 .chart-share-pop button:hover { background: rgba(255, 255, 255, 0.06); color: var(--text); }
-.chart-export-only { display: none; }
-.chart-frame.exporting { padding: 22px 24px 18px; background: #0B1220; border-radius: 0; }
-.chart-frame.exporting .chart-export-only { display: flex; flex-basis: 100%; }
-.chart-frame.exporting > .legend { padding-right: 0; }
-.chart-frame.exporting .chart-watermark { opacity: 0.08; }
-.chart-export-head { align-items: center; gap: 12px; margin-bottom: 14px; }
-.chart-export-brand { display: inline-flex; align-items: center; gap: 6px; font: 500 15px var(--sans); color: var(--text); }
-.chart-export-head b { font: 400 18px var(--serif); color: var(--text); }
-.chart-export-foot { justify-content: flex-end; margin-top: 8px; font: 500 11px var(--mono); color: var(--text-3); }
 @media (max-width: 560px) {
   .chart-frame > .legend { padding-right: 0; padding-top: 34px; }
   .chart-watermark span { font-size: 30px; }

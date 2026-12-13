@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { toBlob } from 'html-to-image';
+import { toCanvas } from 'html-to-image';
 import { LogoMark } from './Logo';
+import { BRAND } from '../lib/brand';
 
 // Wraps a chart of the person's own data: a faint Koku mark behind it, and a
 // button at the top right that copies, downloads or shares the chart as a
-// picture. The picture carries a title and the site, never the wallet address.
+// picture. The picture adds a title and the site, never the wallet address.
 
 type Status = 'idle' | 'working' | 'copied' | 'saved' | 'shared' | 'failed';
 
@@ -31,21 +32,42 @@ export default function ChartFrame({ title, file, className = '', children }: { 
     return () => clearTimeout(t);
   }, [status]);
 
+  // The chart is captured as it sits on the page, then laid on a larger canvas
+  // with a title above and the site below, so the page layout never shifts.
   const picture = async (): Promise<Blob> => {
     const node = ref.current;
     if (!node) throw new Error('No chart');
-    node.classList.add('exporting');
-    try {
-      const blob = await toBlob(node, {
-        pixelRatio: 2,
-        backgroundColor: '#0B1220',
-        filter: (el) => !(el instanceof HTMLElement && el.dataset.noshare !== undefined),
-      });
-      if (!blob) throw new Error('No image');
-      return blob;
-    } finally {
-      node.classList.remove('exporting');
-    }
+    const scale = 2;
+    const shot = await toCanvas(node, {
+      pixelRatio: scale,
+      backgroundColor: BRAND.ink800,
+      filter: (el) => !(el instanceof HTMLElement && el.dataset.noshare !== undefined),
+    });
+    const pad = 28 * scale;
+    const head = 58 * scale;
+    const foot = 34 * scale;
+    const out = document.createElement('canvas');
+    out.width = shot.width + pad * 2;
+    out.height = shot.height + head + foot + pad;
+    const ctx = out.getContext('2d');
+    if (!ctx) throw new Error('No canvas');
+    const css = getComputedStyle(document.documentElement);
+    const font = (v: string, fallback: string) => css.getPropertyValue(v).trim() || fallback;
+    ctx.fillStyle = BRAND.ink800;
+    ctx.fillRect(0, 0, out.width, out.height);
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = BRAND.gold400;
+    ctx.font = `600 ${15 * scale}px ${font('--sans', 'sans-serif')}`;
+    ctx.fillText('koku', pad, pad + 10 * scale);
+    ctx.fillStyle = BRAND.ivory;
+    ctx.font = `400 ${20 * scale}px ${font('--serif', 'serif')}`;
+    ctx.fillText(title, pad, pad + 36 * scale, out.width - pad * 2);
+    ctx.drawImage(shot, pad, head + pad / 2);
+    ctx.fillStyle = BRAND.slate500;
+    ctx.font = `500 ${11 * scale}px ${font('--mono', 'monospace')}`;
+    ctx.textAlign = 'right';
+    ctx.fillText(`${window.location.host} · Data by Coingecko API`, out.width - pad, out.height - foot / 2 - pad / 4);
+    return new Promise((resolve, reject) => out.toBlob((b) => (b ? resolve(b) : reject(new Error('No image'))), 'image/png'));
   };
 
   const act = async (kind: 'copy' | 'save' | 'share') => {
@@ -77,13 +99,8 @@ export default function ChartFrame({ title, file, className = '', children }: { 
 
   return (
     <div className={`chart-frame ${className}`} ref={ref}>
-      <div className="chart-export-only chart-export-head">
-        <span className="chart-export-brand"><LogoMark size={20} /> koku</span>
-        <b>{title}</b>
-      </div>
       <div className="chart-watermark" aria-hidden="true"><LogoMark size={96} /><span>koku</span></div>
       {children}
-      <div className="chart-export-only chart-export-foot">{window.location.host} · Data by Coingecko API</div>
 
       <div className="chart-share" data-noshare>
         <button className={`chart-share-btn ${status}`} onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open} disabled={status === 'working'} title="Copy or share this chart">

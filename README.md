@@ -9,7 +9,7 @@ The app is organised as five tabs, with a guided overview that points to each on
 | Tab | What it answers |
 | --- | --- |
 | Overview | Portfolio value, a plain-English verdict, the three scorecards, and a guide with a live teaser for every other tab |
-| Benchmarks | The race chart, risk side by side, and what drove the return |
+| Benchmarks | The race chart, the standings against up to 3 other wallets, risk side by side, and what drove the return |
 | Exits | The exit review and exit ladder what-ifs, with a price chart of your buys and sells for each coin you sold |
 | Leaderboard | Your rank against each coin's top traders |
 | Holdings | An interactive allocation chart, every token held, and realized and unrealized PnL |
@@ -19,6 +19,7 @@ Then it gets personal:
 - **Exit review (paper hands report).** Every coin the wallet sold in the last six months, priced at what the sale got, what those tokens are worth today, and what they would have fetched at their later top. A score from 0 to 100 says how much of what you sold you sold too early.
 - **Exit ladder what-ifs.** Pick a ladder (cautious 1.5x/2x/3x, balanced 2x/5x/10x, degen 5x/10x/25x) and Koku replays every coin you bought against its daily highs: which rungs would have filled and how much better or worse off you'd be than what you actually did.
 - **You vs the top traders.** For each coin you traded, your rank against Coingecko's 50 most profitable wallets on it, and how many of them paid more per token than you.
+- **Race your friends.** Paste up to three other wallets, a friend's or a public one, and they join the race chart. The standings rank everyone, benchmarks included, by % return over the same window. Each wallet is replayed the same way as yours, and the list stays in your browser.
 - **A share card for X.** One tap posts your scorecard with a generated 1200×630 card: your return, the points won or lost against each benchmark, and your paper hands tax. The link carries numbers only, never the wallet address.
 
 Built for **Long Tail: a Coingecko API Hackathon on Solana**, Trading & Financial Markets track.
@@ -56,7 +57,7 @@ All market data comes from the Coingecko Pro API, called only from server routes
 
 | Endpoint | Used for |
 | --- | --- |
-| `GET /onchain/wallets/{address}/balances?networks=solana` | Token balances, USD price, value and 24h change for the wallet |
+| `GET /onchain/wallets/{address}/balances?networks=solana` | Token balances, USD price, value and 24h change for the wallet, and for each wallet you compare against |
 | `GET /onchain/wallets/{address}/pnl?networks=solana` | Realized and unrealized PnL, per token |
 | `GET /coins/{id}/market_chart` | Daily history for coins with a Coingecko id and for the benchmarks |
 | `GET /coins/solana/contract/{mint}/market_chart` | Daily history for SPL tokens priced by mint address |
@@ -76,7 +77,7 @@ Responses are cached in memory and at the edge (60 seconds for balances, 10 to 3
 
 ## What's new since Dec 1
 
-Everything in this repository was written during the hackathon, starting Dec 12 2026: the Coingecko data layer, the portfolio replay and risk analytics, the benchmark race, the paper hands report and exit ladders, the top trader ranking, the share card and the whole interface.
+Everything in this repository was written during the hackathon, starting Dec 12 2026: the Coingecko data layer, the portfolio replay and risk analytics, the benchmark race, the paper hands report and exit ladders, the top trader ranking, the wallet comparison, the share card and the whole interface.
 
 ## Run it locally
 

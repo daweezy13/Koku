@@ -19,7 +19,8 @@ export default function handler(req: Request): Response {
   const image = `${origin}/api/card?${q}`;
 
   const won = input.edges.filter((e) => e.pts !== null && e.pts > 0).length;
-  const title = `${signedPct(input.you)} over ${windowLabel(input.days)}, beat ${won} of 3 | Koku`;
+  const counted = input.edges.filter((e) => e.pts !== null).length;
+  const title = `${signedPct(input.you)} over ${windowLabel(input.days)}, beat ${won} of ${counted} | Koku`;
   let desc = 'A Solana wallet raced against gold, Bitcoin and the S&P 500.';
   if (input.paperHandsUsd !== null && input.paperHandsUsd > 0) desc += ` Paper hands tax: ${compactUsd(input.paperHandsUsd)}.`;
   desc += ' Race yours on Koku.';

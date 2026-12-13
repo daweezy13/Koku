@@ -37,6 +37,8 @@ export interface BenchmarkResult {
   /** Your return minus the benchmark's, in percentage points. */
   edgePts: number | null;
   rel: Relationship;
+  /** Why there's no comparison: the price feed failed, or its history starts after the window does. */
+  missing: 'error' | 'short' | null;
 }
 
 export interface Analysis {
@@ -100,7 +102,8 @@ export function useKoku(address: string | null, days: WindowDays) {
 
   // 3. The maths.
   const analysis: Analysis | null = useMemo(() => {
-    if (!history || holdings.length === 0) return null;
+    // While a new window loads, don't run the old window's prices under the new label.
+    if (!history || history.days !== days || holdings.length === 0) return null;
     const daily: Record<string, DailySeries> = {};
     for (const [k, pts] of Object.entries(history.series)) daily[k] = toDaily(pts);
 
@@ -114,7 +117,12 @@ export function useKoku(address: string | null, days: WindowDays) {
 
     const benchValues: Record<string, (number | null)[]> = {};
     const benchmarks: BenchmarkResult[] = BENCHMARKS.map((b) => {
-      const filled = daily[b.key] ? forwardFill(daily[b.key], dates) : dates.map(() => null);
+      const raw = daily[b.key] ? forwardFill(daily[b.key], dates) : dates.map(() => null);
+      // A benchmark whose history starts after the window does would start its
+      // line at $100 partway through and compare a shorter stretch, so leave it out.
+      const firstIdx = raw.findIndex((v) => v !== null);
+      const missing: BenchmarkResult['missing'] = !daily[b.key] || firstIdx < 0 ? 'error' : firstIdx > 2 ? 'short' : null;
+      const filled = missing ? dates.map(() => null) : raw;
       benchValues[b.id] = filled;
       const stats = seriesStats(filled);
       return {
@@ -125,6 +133,7 @@ export function useKoku(address: string | null, days: WindowDays) {
         stats,
         edgePts: you && stats ? you.totalReturnPct - stats.totalReturnPct : null,
         rel: relationship(replay.values, filled),
+        missing,
       };
     });
 

@@ -256,8 +256,8 @@ export function contributions(
   holdings: Holding[],
   history: Record<string, DailySeries>,
   dates: string[],
-): { symbol: string; returnPct: number; contributionUsd: number }[] {
-  const out: { symbol: string; returnPct: number; contributionUsd: number }[] = [];
+): { key: string; symbol: string; returnPct: number; contributionUsd: number }[] {
+  const out: { key: string; symbol: string; returnPct: number; contributionUsd: number }[] = [];
   for (const h of holdings) {
     const series = history[h.key];
     if (!series) continue;
@@ -266,6 +266,7 @@ export function contributions(
     const end = filled[filled.length - 1];
     if (start === null || end === null || start <= 0) continue;
     out.push({
+      key: h.key,
       symbol: h.symbol,
       returnPct: (end / start - 1) * 100,
       contributionUsd: h.amount * (end - start),

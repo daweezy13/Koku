@@ -91,8 +91,9 @@ export default function Dashboard({ address, days, onDays, tab, onTab, state }: 
         {tab === 'benchmarks' && (analysis ? (
           <div className="stack">
             <section className={`card ${historyLoading ? 'is-refreshing' : ''}`}>
-              <CardHead title="The race" note={`$100 in each at the start of ${win.long}, holding today’s mix the whole time.`} />
+              <CardHead title="The race" note={`$100 in each at the start of ${win.long}, holding today’s quantities the whole time.`} />
               <RaceChart rows={analysis.chart} />
+              <MissingNote analysis={analysis} />
               {analysis.coveragePct < 99.5 && (
                 <p className="footnote">
                   {pct(analysis.coveragePct, 0, false)} of your value has price history for the whole window.
@@ -256,8 +257,9 @@ function Overview({ address, state, windowLong, days, summary, regretLoading, ri
   const value = useCountUp(total);
 
   const won = analysis?.benchmarks.filter((b) => b.edgePts !== null && b.edgePts > 0).length ?? 0;
+  const counted = analysis?.benchmarks.filter((b) => b.edgePts !== null).length ?? 0;
   const net = summary && summary.verdicts.length ? summary.costUsd - summary.savedUsd : null;
-  const bestRank = [...rivals.ranks].filter((r) => r.profitRank !== null && r.profitRank <= Math.min(50, r.field - 1))
+  const bestRank = [...rivals.ranks].filter((r) => r.inTop)
     .sort((a, b) => (a.profitRank ?? 99) - (b.profitRank ?? 99))[0];
 
   return (
@@ -291,8 +293,8 @@ function Overview({ address, state, windowLong, days, summary, regretLoading, ri
             n={2}
             title="Benchmarks"
             onClick={() => onTab('benchmarks')}
-            stat={analysis ? `Beat ${won} of 3` : holdings.length ? 'Loading…' : 'Nothing held'}
-            tone={analysis ? (won >= 2 ? 'up' : won === 0 ? 'down' : 'flat') : 'flat'}
+            stat={analysis ? (counted ? `Beat ${won} of ${counted}` : 'No benchmark data') : holdings.length ? 'Loading…' : 'Nothing held'}
+            tone={analysis && counted ? (won * 2 > counted ? 'up' : won === 0 ? 'down' : 'flat') : 'flat'}
             text="The race chart, risk side by side, and which holdings drove the result."
           />
           <Guide
@@ -339,6 +341,16 @@ function Guide({ n, title, stat, text, tone: t, onClick }: { n: number; title: s
   );
 }
 
+function MissingNote({ analysis }: { analysis: Analysis }) {
+  const missing = analysis.benchmarks.filter((b) => b.missing);
+  if (!missing.length) return null;
+  return (
+    <p className="footnote">
+      Not compared: {missing.map((b) => `${b.label} (${b.missing === 'short' ? 'not enough history' : 'prices didn’t load'})`).join(', ')}.
+    </p>
+  );
+}
+
 function Verdict({ analysis, windowLong }: { analysis: Analysis; windowLong: string }) {
   const you = analysis.you;
   const shown = useCountUp(you ? Math.abs(you.totalReturnPct) : null);
@@ -348,17 +360,23 @@ function Verdict({ analysis, windowLong }: { analysis: Analysis; windowLong: str
   const list = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 
   let line: string;
-  if (lost.length === 0) line = `It outperformed ${list(beat)}.`;
-  else if (beat.length === 0) line = `${list(lost)} all did better over the same stretch.`;
-  else line = `It outperformed ${list(beat)}, and trailed ${list(lost)}.`;
+  if (beat.length + lost.length === 0) line = 'Benchmark prices didn’t load, so there’s nothing to compare yet.';
+  else if (lost.length === 0) line = `That beat ${list(beat)}.`;
+  else if (beat.length === 0) line = lost.length === 1 ? `${lost[0]} did better over the same stretch.` : `${list(lost)} all did better over the same stretch.`;
+  else line = `That beat ${list(beat)}, and trailed ${list(lost)}.`;
 
   return (
     <div className="verdict">
       <h1 className="display">
-        Over {windowLong}, your portfolio {you.totalReturnPct >= 0 ? 'gained' : 'lost'}{' '}
+        Over {windowLong}, what you hold today {you.totalReturnPct >= 0 ? 'gained' : 'lost'}{' '}
         <span className={tone(you.totalReturnPct)}>{pct(shown ?? 0, 1, false)}</span>
       </h1>
       <p className="verdict-sub">{line}</p>
+      <p className="footnote">
+        Today’s holdings held at today’s quantities for the whole window, so trades inside it don’t count.
+        {analysis.coveragePct < 99.5 && ` ${pct(analysis.coveragePct, 0, false)} of your value has price history for the whole window.`}
+      </p>
+      <MissingNote analysis={analysis} />
     </div>
   );
 }
@@ -372,9 +390,12 @@ function ShareButton({ analysis, days, windowLong, summary }: { analysis: Analys
   const paperCost = summary && summary.verdicts.length > 0 ? summary.costUsd - summary.savedUsd : null;
   if (paperCost !== null) q.set('ph', Math.round(paperCost).toString());
   const cardUrl = `${window.location.origin}/s?${q.toString()}`;
-  const won = analysis.benchmarks.filter((b) => b.edgePts !== null && b.edgePts > 0).length;
+  const beat = analysis.benchmarks.filter((b) => b.edgePts !== null && b.edgePts > 0).map((b) => b.label);
+  const counted = analysis.benchmarks.filter((b) => b.edgePts !== null).length;
+  const list = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+  const vs = counted === 0 ? '' : beat.length === 0 ? ` That trailed all ${counted} benchmarks.` : ` That beat ${list(beat)}${beat.length < counted ? ` (${beat.length} of ${counted})` : ''}.`;
   const lines = [
-    `My Solana portfolio ${analysis.you.totalReturnPct >= 0 ? 'gained' : 'lost'} ${pct(Math.abs(analysis.you.totalReturnPct), 1, false)} over ${windowLong} and beat ${won} of 3: gold, Bitcoin and the S&P 500.`,
+    `Over ${windowLong}, what's in my Solana wallet today ${analysis.you.totalReturnPct >= 0 ? 'gained' : 'lost'} ${pct(Math.abs(analysis.you.totalReturnPct), 1, false)}.${vs}`,
   ];
   if (paperCost !== null && paperCost > 0) lines.push(`Paper hands tax: ${usd(paperCost, { compact: true })}.`);
   lines.push('Measure yours on Koku.');
@@ -408,12 +429,18 @@ function ScoreCard({ b, you, delay }: { b: BenchmarkResult; you: number | null; 
         {b.edgePts !== null && <span className={`badge ${won ? 'win' : 'loss'}`}>{won ? 'Ahead' : 'Behind'}</span>}
       </div>
       <div className={`score-edge ${tone(b.edgePts)}`}>{edge === null ? '–' : pct(edge, 1).replace('%', '')}<small> pts</small></div>
+      {b.missing && <p className="score-missing">{b.missing === 'short' ? `${b.label} prices don’t go back far enough for this window.` : `${b.label} prices didn’t load. Try again shortly.`}</p>}
       <div className="score-meta">
         <span>{b.label} {pct(b.stats?.totalReturnPct)}</span>
         <span>You {pct(you)}</span>
       </div>
       <div className="score-rel">
-        <Stat k="Beta" v={b.rel.beta === null ? '–' : b.rel.beta.toFixed(2)} hint={`How much your portfolio moved for each 1% move in ${b.label}.`} />
+        <Stat
+          k="Beta"
+          v={b.rel.beta === null ? '–' : b.rel.beta.toFixed(2)}
+          faint={b.rel.correlation !== null && Math.abs(b.rel.correlation) < 0.5}
+          hint={`A rough guide to how much you moved per 1% move in ${b.label}, from daily moves in this window. With correlation under 0.5 it says little.`}
+        />
         <Stat k="Correlation" v={b.rel.correlation === null ? '–' : b.rel.correlation.toFixed(2)} hint="1 means you move in lockstep, 0 means unrelated." />
       </div>
       <p className="score-via">via {b.via}</p>
@@ -421,9 +448,9 @@ function ScoreCard({ b, you, delay }: { b: BenchmarkResult; you: number | null; 
   );
 }
 
-function Stat({ k, v, hint }: { k: string; v: string; hint: string }) {
+function Stat({ k, v, hint, faint }: { k: string; v: string; hint: string; faint?: boolean }) {
   return (
-    <div className="stat" title={hint}>
+    <div className={`stat ${faint ? 'faint' : ''}`} title={hint}>
       <span>{k}</span>
       <b>{v}</b>
     </div>
@@ -438,8 +465,8 @@ function RiskPanel({ analysis, concentration }: { analysis: Analysis; concentrat
   const rows: { label: string; you: SeriesKey; hint: string; fmt: (n: number | null | undefined) => string; better: 'high' | 'low' }[] = [
     { label: 'Return', you: 'totalReturnPct', hint: 'Start to end of the window.', fmt: (n) => pct(n), better: 'high' },
     { label: 'Volatility', you: 'annualizedVolPct', hint: 'How bumpy the ride was, per year.', fmt: (n) => pct(n, 0, false), better: 'low' },
-    { label: 'Worst drop', you: 'maxDrawdownPct', hint: 'Biggest fall from a high before recovering.', fmt: (n) => pct(n), better: 'high' },
-    { label: 'Sharpe', you: 'sharpe', hint: 'Return per unit of bumpiness. Above 1 is good.', fmt: (n) => (n === null || n === undefined ? '–' : n.toFixed(2)), better: 'high' },
+    { label: 'Worst drop', you: 'maxDrawdownPct', hint: 'Biggest fall from a high, recovered or not.', fmt: (n) => pct(n), better: 'high' },
+    { label: 'Sharpe', you: 'sharpe', hint: 'Return per unit of bumpiness, per year, taking cash as earning 0%. Rough on short windows.', fmt: (n) => (n === null || n === undefined ? '–' : n.toFixed(2)), better: 'high' },
     { label: 'Worst day', you: 'worstDayPct', hint: 'The single worst day in the window.', fmt: (n) => pct(n), better: 'high' },
   ];
   const cols = [{ label: 'You', color: YOU_COLOR, stats: analysis.you }, ...analysis.benchmarks.map((b) => ({ label: b.label, color: b.color, stats: b.stats }))];
@@ -483,7 +510,7 @@ function Movers({ analysis, windowLong }: { analysis: Analysis; windowLong: stri
       {top.length === 0 ? <p className="muted">No holdings with a full price history in this window.</p> : (
         <ul className="movers">
           {top.map((m, i) => (
-            <li key={m.symbol}>
+            <li key={m.key}>
               <span className="sym">{m.symbol}</span>
               <span className="bar-wrap">
                 <span className={`bar grow ${m.contributionUsd >= 0 ? 'up' : 'down'}`} style={{ width: `${(Math.abs(m.contributionUsd) / maxAbs) * 100}%`, animationDelay: `${i * 50}ms` }} />

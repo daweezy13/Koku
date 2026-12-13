@@ -19,10 +19,10 @@ const NONE: never[] = [];
 
 export const TABS = [
   { id: 'overview', label: 'Overview', title: 'Overview', blurb: 'Where your portfolio stands today, and where to look next.' },
+  { id: 'holdings', label: 'Holdings', title: 'Holdings and PnL', blurb: 'What you hold today, and what your trades have made or lost.' },
   { id: 'benchmarks', label: 'Benchmarks', title: 'The benchmark race', blurb: 'What $100 in your portfolio became next to $100 in gold, Bitcoin and the S&P 500, and the risk each one took.' },
   { id: 'exits', label: 'Exits', title: 'Exit review', blurb: 'Every coin you sold in the last 6 months, priced today and at its later high, and what a set exit plan would have done.' },
   { id: 'leaderboard', label: 'Leaderboard', title: 'You vs the top traders', blurb: 'Your rank against the 50 most profitable wallets on your biggest coins.' },
-  { id: 'holdings', label: 'Holdings', title: 'Holdings and PnL', blurb: 'What you hold today, and what your trades have made or lost.' },
 ] as const;
 export type TabId = (typeof TABS)[number]['id'];
 
@@ -73,11 +73,11 @@ export default function Dashboard({ address, days, onDays, tab, onTab, state }: 
 
   const win = WINDOWS.find((w) => w.days === days)!;
   const meta = TABS.find((t) => t.id === tab)!;
-  const showWindow = tab === 'overview' || tab === 'benchmarks';
+  const picker = <WindowPicker days={days} onDays={onDays} />;
 
   return (
     <div className="dash">
-      <TabBar tab={tab} onTab={go} right={showWindow ? <WindowPicker days={days} onDays={onDays} /> : null} />
+      <TabBar tab={tab} onTab={go} />
 
       <div className="tab-panel" key={tab} role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
         {tab !== 'overview' && (
@@ -93,6 +93,7 @@ export default function Dashboard({ address, days, onDays, tab, onTab, state }: 
             state={state}
             windowLong={win.long}
             days={days}
+            picker={picker}
             summary={summary}
             regretLoading={regret.loading}
             rivals={rivals}
@@ -102,6 +103,10 @@ export default function Dashboard({ address, days, onDays, tab, onTab, state }: 
 
         {tab === 'benchmarks' && (analysis ? (
           <div className="stack">
+            <div className="window-bar">
+              <p>Pick a window. It sets the race and everything below it.</p>
+              {picker}
+            </div>
             <section className={`card ${historyLoading ? 'is-refreshing' : ''}`}>
               <CardHead title="The race" note={`$100 in each at the start of ${win.long}, holding today’s quantities the whole time.`} />
               <RaceChart rows={analysis.chart} extra={raceExtra} title={`Your portfolio vs gold, Bitcoin and the S&P 500 · ${win.long}`} />
@@ -151,7 +156,7 @@ export default function Dashboard({ address, days, onDays, tab, onTab, state }: 
 
 /* ---------- Navigation ---------- */
 
-function TabBar({ tab, onTab, right }: { tab: TabId; onTab: (t: TabId) => void; right: ReactNode }) {
+function TabBar({ tab, onTab }: { tab: TabId; onTab: (t: TabId) => void }) {
   const listRef = useRef<HTMLDivElement>(null);
   const [ink, setInk] = useState<{ left: number; width: number } | null>(null);
 
@@ -200,7 +205,6 @@ function TabBar({ tab, onTab, right }: { tab: TabId; onTab: (t: TabId) => void; 
           </button>
         ))}
       </div>
-      {right && <div className="tabbar-right">{right}</div>}
     </nav>
   );
 }
@@ -267,13 +271,14 @@ interface OverviewProps {
   state: State;
   windowLong: string;
   days: WindowDays;
+  picker: ReactNode;
   summary: RegretSummary | null;
   regretLoading: boolean;
   rivals: ReturnType<typeof useRivals>;
   onTab: (t: TabId) => void;
 }
 
-function Overview({ address, state, windowLong, days, summary, regretLoading, rivals, onTab }: OverviewProps) {
+function Overview({ address, state, windowLong, days, picker, summary, regretLoading, rivals, onTab }: OverviewProps) {
   const { portfolio, holdings, analysis, concentration } = state;
   const total = portfolio?.totalValueUsd ?? holdings.reduce((a, h) => a + (h.valueUsd ?? 0), 0);
   const value = useCountUp(total);
@@ -307,7 +312,12 @@ function Overview({ address, state, windowLong, days, summary, regretLoading, ri
           )}
           {holdings.length === 0
             ? <p className="verdict-sub">This wallet holds no priced tokens on Solana worth over $1 right now. Its trading history is still in Exits and Leaderboard.</p>
-            : analysis ? <Verdict analysis={analysis} windowLong={windowLong} /> : <Loading label="Lining up the price history" inline />}
+            : (
+              <>
+                <div className="verdict-bar"><span className="eyebrow">Performance</span>{picker}</div>
+                {analysis ? <Verdict analysis={analysis} windowLong={windowLong} /> : <Loading label="Lining up the price history" inline />}
+              </>
+            )}
           {analysis && <ShareButton analysis={analysis} days={days} windowLong={windowLong} summary={summary} />}
         </section>
         {holdings.length > 0 && <TopHoldings state={state} onAll={() => onTab('holdings')} />}
@@ -327,6 +337,14 @@ function Overview({ address, state, windowLong, days, summary, regretLoading, ri
         <div className="explore-grid">
           <Guide
             n={2}
+            title="Holdings"
+            onClick={() => onTab('holdings')}
+            stat={`${holdings.length} token${holdings.length === 1 ? '' : 's'}`}
+            tone="flat"
+            text={concentration.topSymbol ? `${concentration.topSymbol} is ${pct(concentration.topSharePct, 0, false)} of the portfolio. Realized and unrealized PnL too.` : 'Every token you hold, and what your trades made.'}
+          />
+          <Guide
+            n={3}
             title="Benchmarks"
             onClick={() => onTab('benchmarks')}
             stat={analysis ? (counted ? `Beat ${won} of ${counted}` : 'No benchmark data') : holdings.length ? 'Loading…' : 'Nothing held'}
@@ -334,7 +352,7 @@ function Overview({ address, state, windowLong, days, summary, regretLoading, ri
             text="The race chart, risk side by side, and which holdings drove the result."
           />
           <Guide
-            n={3}
+            n={4}
             title="Exits"
             onClick={() => onTab('exits')}
             stat={net !== null ? (net > 0 ? `${usd(net, { compact: true })} left on the table` : `${usd(-net, { compact: true })} saved by selling`) : regretLoading ? 'Reading swaps…' : 'No recent sells'}
@@ -342,20 +360,12 @@ function Overview({ address, state, windowLong, days, summary, regretLoading, ri
             text={summary && summary.verdicts.length ? `${paperScore(summary)}% of what you sold is worth more today. See what an exit plan would have done.` : 'What each coin you sold is worth now, and what an exit plan would have done.'}
           />
           <Guide
-            n={4}
+            n={5}
             title="Leaderboard"
             onClick={() => onTab('leaderboard')}
             stat={bestRank ? `#${bestRank.profitRank} on ${bestRank.symbol}` : rivals.loading ? 'Loading ranks…' : rivals.ranks.length ? 'Outside the top 50' : 'No ranked coins'}
             tone={bestRank ? 'up' : 'flat'}
             text="Your profit and entry price against each coin’s 50 best traders."
-          />
-          <Guide
-            n={5}
-            title="Holdings"
-            onClick={() => onTab('holdings')}
-            stat={`${holdings.length} token${holdings.length === 1 ? '' : 's'}`}
-            tone="flat"
-            text={concentration.topSymbol ? `${concentration.topSymbol} is ${pct(concentration.topSharePct, 0, false)} of the portfolio. Realized and unrealized PnL too.` : 'Every token you hold, and what your trades made.'}
           />
         </div>
       </section>
@@ -465,7 +475,7 @@ function ShareButton({ analysis, days, windowLong, summary }: { analysis: Analys
       <a className="btn btn-light" href={href} target="_blank" rel="noopener noreferrer">
         <XMark /> Post your scorecard
       </a>
-      <a className="btn btn-quiet" href={`/api/card?${q.toString()}`} target="_blank" rel="noopener noreferrer">Preview card</a>
+      <a className="btn btn-quiet" href={`/api/card?${q.toString()}&v=2`} target="_blank" rel="noopener noreferrer">Preview card</a>
     </div>
   );
 }

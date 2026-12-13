@@ -43,7 +43,7 @@ export default function RaceChart({ rows, extra = [], title = 'Your portfolio vs
     });
 
   return (
-    <ChartFrame title={title} file="koku-race" className="race-chart">
+    <ChartFrame title={title} file="koku-race" className="race-chart" mark>
       <div className="legend" role="group" aria-label="Show or hide lines">
         {SERIES.map((s) => (
           <button

@@ -3,8 +3,9 @@ import { BENCHMARKS, YOU_COLOR } from '../lib/benchmarks';
 import { pct, usd } from '../lib/format';
 
 // The landing page's example card: a made-up portfolio racing the three
-// benchmarks. It plays on its own like a short clip, and anyone can scrub it
-// or switch the window. Every number here is illustrative, never real data.
+// benchmarks. It plays once each time it scrolls into view (or the window
+// changes), then holds still; anyone can scrub it. Every number here is
+// illustrative, never real data.
 
 const VIEWS = [
   { label: '30D', days: 30, end: 11_210, you: 6.2, bench: [2.1, 9.8, 1.9] },
@@ -13,7 +14,6 @@ const VIEWS = [
 ] as const;
 const POINTS = 61;
 const PLAY_MS = 5200;
-const HOLD_MS = 2600;
 
 // Small seeded random walk that lands exactly on `endPct`.
 function walk(seed: number, endPct: number, wobble: number): number[] {
@@ -29,6 +29,8 @@ export default function HeroRace() {
   const [view, setView] = useState(1);
   const [pos, setPos] = useState(0); // 0..POINTS-1, where the cursor sits
   const [scrubbing, setScrubbing] = useState(false);
+  const [run, setRun] = useState(0); // bumps each time the race should play once
+  const stage = useRef<HTMLElement>(null);
   const reduced = useRef(typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
   const v = VIEWS[view];
 
@@ -47,28 +49,39 @@ export default function HeroRace() {
   const y = (val: number) => 100 - ((val - lo) / (hi - lo)) * 100;
   const path = (vals: number[]) => vals.map((val, i) => `${i ? 'L' : 'M'}${x(i).toFixed(2)} ${y(val).toFixed(2)}`).join(' ');
 
-  // Autoplay: draw the race left to right, hold, then start over. Pauses while scrubbing.
+  // Play once when at least half the card comes into view; reset when it leaves,
+  // so it plays again the next time someone scrolls back to it.
   useEffect(() => {
-    if (scrubbing) return;
+    const el = stage.current;
+    if (!el || typeof IntersectionObserver === 'undefined') { setRun((r) => r + 1); return; }
+    let seen = false;
+    const io = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting && !seen) { seen = true; setRun((r) => r + 1); }
+      else if (!e.isIntersecting && seen) { seen = false; setRun(0); setPos(0); }
+    }, { threshold: 0.55 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (run <= 0) return;
     if (reduced.current) { setPos(POINTS - 1); return; }
     let raf = 0;
     let t0 = 0;
     const tick = (t: number) => {
       if (!t0) t0 = t;
-      const e = (t - t0) % (PLAY_MS + HOLD_MS);
-      const k = Math.min(1, e / PLAY_MS);
-      const eased = 1 - Math.pow(1 - k, 2.2);
-      setPos(eased * (POINTS - 1));
-      raf = requestAnimationFrame(tick);
+      const k = Math.min(1, (t - t0) / PLAY_MS);
+      setPos((1 - Math.pow(1 - k, 2.2)) * (POINTS - 1));
+      if (k < 1) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [scrubbing, view]);
+  }, [run]);
 
   const scrub = (e: PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     const f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
-    setScrubbing(true);
+    if (!scrubbing) { setScrubbing(true); setRun((r) => (r ? -Math.abs(r) : r)); }
     setPos(f * (POINTS - 1));
   };
 
@@ -81,12 +94,12 @@ export default function HeroRace() {
   const clip = x(pos);
 
   return (
-    <figure className="preview hero-race" aria-label="Example: a made-up portfolio racing gold, Bitcoin and the S&P 500">
+    <figure ref={stage} className="preview hero-race" aria-label="Example: a made-up portfolio racing gold, Bitcoin and the S&P 500">
       <div className="preview-top">
         <span className="eyebrow">Example portfolio</span>
         <div className="preview-pills" role="radiogroup" aria-label="Window">
           {VIEWS.map((w, n) => (
-            <button key={w.label} role="radio" aria-checked={n === view} className={n === view ? 'on' : ''} onClick={() => { setView(n); setScrubbing(false); }}>{w.label}</button>
+            <button key={w.label} role="radio" aria-checked={n === view} className={n === view ? 'on' : ''} onClick={() => { setView(n); setScrubbing(false); setRun((r) => Math.abs(r) + 1); }}>{w.label}</button>
           ))}
         </div>
       </div>
@@ -99,7 +112,7 @@ export default function HeroRace() {
         className={`race-stage ${scrubbing ? 'live' : ''}`}
         onPointerMove={scrub}
         onPointerDown={scrub}
-        onPointerLeave={() => setScrubbing(false)}
+        onPointerLeave={() => { if (scrubbing) { setScrubbing(false); setPos(POINTS - 1); } }}
       >
         <svg className="race-art" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           <line className="race-zero" x1="0" x2="100" y1={y(0)} y2={y(0)} />

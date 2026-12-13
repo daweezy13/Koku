@@ -3,13 +3,13 @@ import { toCanvas } from 'html-to-image';
 import { LogoMark } from './Logo';
 import { BRAND } from '../lib/brand';
 
-// Wraps a chart of the person's own data: a faint Koku mark behind it, and a
+// Wraps a chart of the person’s own data: an optional faint Koku mark behind it (the race only), and a
 // button at the top right that copies, downloads or shares the chart as a
 // picture. The picture adds a title and the site, never the wallet address.
 
 type Status = 'idle' | 'working' | 'copied' | 'saved' | 'shared' | 'failed';
 
-export default function ChartFrame({ title, file, className = '', children }: { title: string; file: string; className?: string; children: ReactNode }) {
+export default function ChartFrame({ title, file, className = '', mark = false, children }: { title: string; file: string; className?: string; mark?: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<Status>('idle');
@@ -99,7 +99,7 @@ export default function ChartFrame({ title, file, className = '', children }: { 
 
   return (
     <div className={`chart-frame ${className}`} ref={ref}>
-      <div className="chart-watermark" aria-hidden="true"><LogoMark size={96} /><span>koku</span></div>
+      {mark && <div className="chart-watermark" aria-hidden="true"><LogoMark size={96} /><span>koku</span></div>}
       {children}
 
       <div className="chart-share" data-noshare>

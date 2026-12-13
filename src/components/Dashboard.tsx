@@ -400,8 +400,9 @@ function ScoreCard({ b, you, delay }: { b: BenchmarkResult; you: number | null; 
   const won = b.edgePts !== null && b.edgePts > 0;
   const edge = useCountUp(b.edgePts);
   return (
-    <div className="score-card" style={{ animationDelay: `${delay * 70}ms` }}>
+    <div className="score-card" style={{ ['--accent' as string]: b.color, animationDelay: `${delay * 70}ms` }}>
       <div className="score-head">
+        <span className="dot" />
         <span className="score-name">vs {b.label}</span>
         {b.edgePts !== null && <span className={`badge ${won ? 'win' : 'loss'}`}>{won ? 'Ahead' : 'Behind'}</span>}
       </div>

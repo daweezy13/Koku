@@ -6,15 +6,15 @@
 export interface CardInput {
   days: number;
   you: number;
-  edges: { id: 'gold' | 'btc' | 'spx'; label: string; pts: number | null }[];
+  edges: { id: 'gold' | 'btc' | 'spx'; label: string; color: string; pts: number | null }[];
   paperHandsUsd: number | null;
 }
 
 const WINDOW_LABEL: Record<number, string> = { 30: '30 days', 90: '90 days', 180: '6 months', 365: '12 months' };
 const EDGES = [
-  { id: 'gold', label: 'Gold' },
-  { id: 'btc', label: 'Bitcoin' },
-  { id: 'spx', label: 'S&P 500' },
+  { id: 'gold', label: 'Gold', color: '#e6dab4' },
+  { id: 'btc', label: 'Bitcoin', color: '#ff8a4c' },
+  { id: 'spx', label: 'S&P 500', color: '#7fa8ff' },
 ] as const;
 
 // Brand palette (docs/BRAND.md).
@@ -64,7 +64,7 @@ interface El { type: string; props: { style?: Style; children?: El | string | (E
 const el = (type: string, style: Style, children?: El['props']['children']): El => ({ type, props: { style, children } });
 const div = (style: Style, children?: El['props']['children']) => el('div', { display: 'flex', ...style }, children);
 // The rice grain mark, as in public/koku-mark.svg without its tile.
-const MARK = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjcgNyA1MCA1MCIgd2lkdGg9IjUwIiBoZWlnaHQ9IjUwIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImYiIHgxPSIwIiB5MT0iMCIgeDI9IjAiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNGRkQ3NzIiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNGRkM1M0QiLz48L2xpbmVhckdyYWRpZW50PjxjbGlwUGF0aCBpZD0iYyI+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMzMuNjMgMzAuNTYpIHJvdGF0ZSgtNDgpIiBkPSJNLTMwIDBDLTMwLTEyLTE1LTE1IDAtMTVDMTUtMTUgMjYuNC01LjI1IDMwIDBDMjYuNCA1LjI1IDE1IDE1IDAgMTVDLTE1IDE1LTMwIDEyLTMwIDBaIi8+PC9jbGlwUGF0aD48L2RlZnM+PGcgY2xpcC1wYXRoPSJ1cmwoI2MpIj48cmVjdCB4PSI5LjY1IiB5PSI3IiB3aWR0aD0iOS4zNyIgaGVpZ2h0PSI1MCIgZmlsbD0idXJsKCNmKSIvPjxwYXRoIGQ9Ik0xOS4wMiA3VjU3SDEzLjg3WiIgZmlsbD0iI0M1NzQwNiIgb3BhY2l0eT0iLjMiLz48cmVjdCB4PSIyMS40MyIgeT0iNyIgd2lkdGg9IjkuMzciIGhlaWdodD0iNTAiIGZpbGw9InVybCgjZikiLz48cGF0aCBkPSJNMzAuODAgN1Y1N0gyNS42NVoiIGZpbGw9IiNDNTc0MDYiIG9wYWNpdHk9Ii4zIi8+PHJlY3QgeD0iMzMuMiIgeT0iNyIgd2lkdGg9IjkuMzciIGhlaWdodD0iNTAiIGZpbGw9InVybCgjZikiLz48cGF0aCBkPSJNNDIuNTcgN1Y1N0gzNy40MloiIGZpbGw9IiNDNTc0MDYiIG9wYWNpdHk9Ii4zIi8+PHJlY3QgeD0iNDQuOTciIHk9IjciIHdpZHRoPSI5LjM3IiBoZWlnaHQ9IjUwIiBmaWxsPSJ1cmwoI2YpIi8+PHBhdGggZD0iTTU0LjM0IDdWNTdINDkuMTlaIiBmaWxsPSIjQzU3NDA2IiBvcGFjaXR5PSIuMyIvPjwvZz48L3N2Zz4=';
+const MARK = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjcgNyA1MCA1MCIgd2lkdGg9IjUwIiBoZWlnaHQ9IjUwIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImYiIHgxPSIwIiB5MT0iMCIgeDI9IjAiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNGRkQ3NzIiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNGMkExMEYiLz48L2xpbmVhckdyYWRpZW50PjxjbGlwUGF0aCBpZD0iYyI+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMzMuNjMgMzAuNTYpIHJvdGF0ZSgtNDgpIiBkPSJNLTMwIDBDLTMwLTEyLTE1LTE1IDAtMTVDMTUtMTUgMjYuNC01LjI1IDMwIDBDMjYuNCA1LjI1IDE1IDE1IDAgMTVDLTE1IDE1LTMwIDEyLTMwIDBaIi8+PC9jbGlwUGF0aD48L2RlZnM+PGcgY2xpcC1wYXRoPSJ1cmwoI2MpIj48cmVjdCB4PSI5LjY1IiB5PSI3IiB3aWR0aD0iOS4zNyIgaGVpZ2h0PSI1MCIgZmlsbD0idXJsKCNmKSIvPjxwYXRoIGQ9Ik0xOS4wMiA3VjU3SDEzLjg3WiIgZmlsbD0iI0M1NzQwNiIgb3BhY2l0eT0iLjMiLz48cmVjdCB4PSIyMS40MyIgeT0iNyIgd2lkdGg9IjkuMzciIGhlaWdodD0iNTAiIGZpbGw9InVybCgjZikiLz48cGF0aCBkPSJNMzAuODAgN1Y1N0gyNS42NVoiIGZpbGw9IiNDNTc0MDYiIG9wYWNpdHk9Ii4zIi8+PHJlY3QgeD0iMzMuMiIgeT0iNyIgd2lkdGg9IjkuMzciIGhlaWdodD0iNTAiIGZpbGw9InVybCgjZikiLz48cGF0aCBkPSJNNDIuNTcgN1Y1N0gzNy40MloiIGZpbGw9IiNDNTc0MDYiIG9wYWNpdHk9Ii4zIi8+PHJlY3QgeD0iNDQuOTciIHk9IjciIHdpZHRoPSI5LjM3IiBoZWlnaHQ9IjUwIiBmaWxsPSJ1cmwoI2YpIi8+PHBhdGggZD0iTTU0LjM0IDdWNTdINDkuMTlaIiBmaWxsPSIjQzU3NDA2IiBvcGFjaXR5PSIuMyIvPjwvZz48L3N2Zz4=';
 const img = (src: string, size: number, style: Style = {}): El => ({ type: 'img', props: { src, width: size, height: size, style } } as unknown as El);
 
 export function cardTree(c: CardInput, host: string): El {
@@ -82,6 +82,7 @@ export function cardTree(c: CardInput, host: string): El {
         borderRadius: 22,
         background: 'rgba(255,255,255,0.045)',
         border: '1px solid rgba(255,255,255,0.09)',
+        borderTop: `4px solid ${e.color}`,
       },
       [
         div({ alignItems: 'center', justifyContent: 'space-between', fontSize: 26, color: 'rgba(255,255,255,0.62)' }, [
@@ -131,7 +132,7 @@ export function cardTree(c: CardInput, host: string): El {
       flexDirection: 'column',
       padding: '42px 60px 36px',
       backgroundColor: INK,
-      backgroundImage: 'radial-gradient(circle at 18% 0%, rgba(255,197,61,0.14), transparent 46%)',
+      backgroundImage: 'radial-gradient(circle at 18% 0%, rgba(255,197,61,0.16), transparent 46%), radial-gradient(circle at 100% 100%, rgba(127,168,255,0.14), transparent 50%)',
       color: IVORY,
     },
     [

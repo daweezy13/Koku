@@ -15,7 +15,7 @@ export function MarkShapes() {
       <defs>
         <linearGradient id={`${id}f`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor={BRAND.gold300} />
-          <stop offset="1" stopColor={BRAND.gold400} />
+          <stop offset="1" stopColor={BRAND.gold500} />
         </linearGradient>
         <clipPath id={`${id}c`}>
           <path transform={GRAIN_TRANSFORM} d={GRAIN} />

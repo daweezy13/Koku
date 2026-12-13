@@ -51,7 +51,7 @@ export default function Landing({ onAddress, onTour, profile }: { onAddress: (a:
             <p className="kicker"><span className="kicker-dot" />Built on Solana · Data by Coingecko API</p>
           )}
           <h1 className="display">
-            Is your portfolio <em>actually</em> beating gold?
+            Is your portfolio <em>actually</em> beating the market?
           </h1>
           <p className="lede">
             Koku replays what you hold today against gold, Bitcoin and the S&amp;P 500, reviews every exit you made,

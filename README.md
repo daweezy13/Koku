@@ -1,6 +1,6 @@
 # Koku
 
-**Is your Solana portfolio actually beating gold, Bitcoin and the S&P 500?**
+**Is your Solana portfolio actually beating the market? Koku measures it against gold, Bitcoin and the S&P 500.**
 
 Koku reads any Solana wallet, prices every token with the Coingecko API, and races the portfolio against three benchmarks over 30 days, 90 days, 6 months or a year. It shows who is winning, by how many points, and at what risk: volatility, max drawdown, Sharpe, beta and correlation, concentration, and which holdings drove the result.
 

@@ -12,9 +12,9 @@ describe('share card', () => {
     expect(parseCard(new URLSearchParams('r=1&d=7'))!.days).toBe(90);
   });
 
-  it('builds a tree that says how many benchmarks were beaten', () => {
+  it('builds a tree that says which benchmarks were beaten', () => {
     const tree = JSON.stringify(cardTree(parseCard(new URLSearchParams('r=5&gold=1&btc=-1&spx=2'))!, 'example.app'));
-    expect(tree).toContain('Beat 2 of 3.');
+    expect(tree).toContain('Beat gold and the S&P\u00a0500. Trailed Bitcoin.');
     expect(tree).toContain('Data by Coingecko API');
     expect(compactUsd(-12345)).toBe('$12.3K');
   });

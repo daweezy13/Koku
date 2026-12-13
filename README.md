@@ -24,7 +24,7 @@ Then it gets personal:
 
 Built for **Long Tail: a Coingecko API Hackathon on Solana**, Trading & Financial Markets track.
 
-> Live app: https://koku-amber.vercel.app
+> Live app: https://koku-app.vercel.app
 > Demo video (3 min): _add the link here_
 
 ## Screenshots

@@ -875,7 +875,7 @@ body.locked { overflow: hidden; }
 }
 .chart-watermark svg { width: 1.15em; height: 1.15em; flex: none; }
 .chart-watermark span { font: 700 1em var(--sans); letter-spacing: -0.045em; line-height: 1; color: var(--text); text-transform: lowercase; }
-.donut-row .chart-watermark { justify-content: flex-end; padding-right: 6%; font-size: clamp(34px, 4.5vw, 64px); }
+.donut-row .chart-watermark { justify-content: flex-end; padding-right: 6%; opacity: 0.05; font-size: clamp(34px, 4.5vw, 64px); }
 .chart-share { position: absolute; top: 0; right: 0; z-index: 3; }
 .chart-share-btn {
   display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; cursor: pointer;

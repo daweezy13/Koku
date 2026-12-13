@@ -13,6 +13,8 @@ import Rivals from './Rivals';
 import ShareSheet from './ShareSheet';
 import { useRegret, useRivals } from '../lib/useExtras';
 import type { RegretSummary } from '../lib/regret';
+import type { ApiRegret } from '../lib/api';
+import { buildPositions, positionStats, type Position, type PositionStats } from '../lib/positions';
 import { isStable } from '../lib/analytics';
 
 type State = ReturnType<typeof useKoku>;
@@ -143,10 +145,7 @@ export default function Dashboard({ address, days, onDays, tab, onTab, state }: 
         {tab === 'leaderboard' && <Rivals {...rivals} />}
 
         {tab === 'holdings' && (
-          <div className="grid-2">
-            <Holdings state={state} />
-            <Pnl state={state} />
-          </div>
+          <HoldingsTab state={state} regret={regret.data} regretLoading={regret.loading} windowLong={win.long} />
         )}
 
         <NextStep tab={tab} onTab={go} />
@@ -592,49 +591,248 @@ function Movers({ analysis, windowLong }: { analysis: Analysis; windowLong: stri
 
 const SLICE_COLORS = SERIES_COLORS;
 
-function Holdings({ state }: { state: State }) {
+function HoldingsTab({ state, regret, regretLoading, windowLong }: { state: State; regret: ApiRegret | null; regretLoading: boolean; windowLong: string }) {
+  const pnl = state.portfolio?.pnl;
+  const positions = useMemo(
+    () => buildPositions(state.portfolio?.holdings ?? [], pnl && !('error' in pnl) ? pnl.tokens : null, regret, state.analysis?.movers ?? null),
+    [state.portfolio, pnl, regret, state.analysis],
+  );
+  const stats = useMemo(() => positionStats(positions, regret), [positions, regret]);
+  const [picked, setPicked] = useState<string | null>(null);
+  const selected = positions.find((p) => p.key === picked) ?? positions.find((p) => !p.cash) ?? positions[0] ?? null;
+  const colorOf = useMemo(() => {
+    const m = new Map<string, string>();
+    positions.slice(0, 7).forEach((p, i) => m.set(p.key, SLICE_COLORS[i]));
+    return m;
+  }, [positions]);
+  const detailRef = useRef<HTMLDivElement>(null);
+  const pick = (key: string) => {
+    setPicked(key);
+    // On a phone the detail sits below the list, so bring it into view.
+    if (window.matchMedia('(max-width: 900px)').matches) detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  return (
+    <div className="grid-2 holdings-tab">
+      <Holdings positions={positions} colorOf={colorOf} selected={selected?.key ?? null} onSelect={pick} />
+      <div className="stack">
+        <PositionsSummary stats={stats} regret={regret} loading={regretLoading} onSelect={pick} />
+        <Pnl state={state} />
+        <div ref={detailRef} className="position-sticky">
+          {selected && (
+            <PositionDetail
+              key={selected.key}
+              p={selected}
+              color={colorOf.get(selected.key) ?? 'rgba(255,255,255,0.25)'}
+              windowLong={windowLong}
+              regret={regret}
+              regretLoading={regretLoading}
+            />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Holdings({ positions, colorOf, selected, onSelect }: {
+  positions: Position[];
+  colorOf: Map<string, string>;
+  selected: string | null;
+  onSelect: (key: string) => void;
+}) {
   const [hover, setHover] = useState<string | null>(null);
-  const total = state.holdings.reduce((a, h) => a + (h.valueUsd ?? 0), 0);
-  if (state.holdings.length === 0) {
+  const total = positions.reduce((a, p) => a + p.valueUsd, 0);
+  if (positions.length === 0) {
     return <section className="card"><CardHead title="Holdings" /><p className="muted">No priced tokens worth over $1 in this wallet right now.</p></section>;
   }
-  const top = state.holdings.slice(0, 7);
-  const rest = total - top.reduce((a, h) => a + (h.valueUsd ?? 0), 0);
+  const top = positions.slice(0, 7);
+  const rest = total - top.reduce((a, p) => a + p.valueUsd, 0);
   const slices = [
-    ...top.map((h, i) => ({ key: h.key, label: h.symbol, value: h.valueUsd ?? 0, color: SLICE_COLORS[i] })),
+    ...top.map((p) => ({ key: p.key, label: p.symbol, value: p.valueUsd, color: colorOf.get(p.key)! })),
     ...(rest > 0 ? [{ key: '__other', label: 'Other', value: rest, color: 'rgba(255,255,255,0.25)' }] : []),
   ];
-  const colorOf = new Map(slices.map((s) => [s.key, s.color]));
   return (
     <section className="card">
-      <CardHead title="Holdings" note={`${state.holdings.length} tokens on Solana · hover for details`} />
+      <CardHead title="Holdings" note={`${positions.length} tokens on Solana · tap one for its details`} />
       <Donut slices={slices} total={total} hover={hover} onHover={setHover} />
-      <div className="holdings">
-        {state.holdings.slice(0, 25).map((h, i) => {
-          const share = total > 0 ? ((h.valueUsd ?? 0) / total) * 100 : 0;
-          const change = state.portfolio?.holdings.find((x) => x.key === h.key)?.change24hPct ?? null;
-          const key = colorOf.has(h.key) ? h.key : '__other';
+      <div className="holdings" role="listbox" aria-label="Holdings">
+        {positions.slice(0, 25).map((p, i) => {
+          const key = colorOf.has(p.key) ? p.key : '__other';
           return (
             <div
-              className={`holding ${hover && hover !== key ? 'dim' : ''} ${hover === key ? 'lit' : ''}`}
-              key={h.key}
+              className={`holding ${hover && hover !== key ? 'dim' : ''} ${hover === key ? 'lit' : ''} ${selected === p.key ? 'sel' : ''}`}
+              key={p.key}
+              role="option"
+              aria-selected={selected === p.key}
+              tabIndex={0}
+              onClick={() => onSelect(p.key)}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(p.key); } }}
               onMouseEnter={() => setHover(key)}
               onMouseLeave={() => setHover(null)}
             >
               <div className="h-main">
-                <b><i className="swatch" style={{ background: colorOf.get(key) }} />{h.symbol}</b>
-                <span className="muted">{amount(h.amount)} · {price(h.priceUsd)}</span>
+                <b><i className="swatch" style={{ background: colorOf.get(p.key) ?? 'rgba(255,255,255,0.25)' }} />{p.symbol}</b>
+                <span className="muted">{amount(p.amount)} · {price(p.priceUsd)}</span>
               </div>
-              <div className="h-alloc"><span className="grow" style={{ width: `${share}%`, animationDelay: `${i * 30}ms` }} /></div>
+              <div className="h-alloc"><span className="grow" style={{ width: `${p.sharePct}%`, animationDelay: `${i * 30}ms` }} /></div>
               <div className="h-val">
-                <b>{usd(h.valueUsd, { compact: true })}</b>
-                <span className={tone(change)}>{pct(change)} 24h</span>
+                <b>{usd(p.valueUsd, { compact: true })}</b>
+                {p.sinceBuyPct !== null && !p.cash
+                  ? <span className={tone(p.sinceBuyPct)} title="Price now against your average buy price">{pct(p.sinceBuyPct, 0)} vs buy</span>
+                  : <span className={tone(p.change24hPct)}>{pct(p.change24hPct)} 24h</span>}
               </div>
             </div>
           );
         })}
       </div>
     </section>
+  );
+}
+
+const day = (t: number) => {
+  const d = new Date(t * 1000);
+  const sameYear = d.getUTCFullYear() === new Date().getUTCFullYear();
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }), timeZone: 'UTC' });
+};
+const windowStart = (r: ApiRegret) => Date.parse(r.fetchedAt) / 1000 - (r.coveredDays ?? r.windowDays) * 86400;
+
+function PositionsSummary({ stats, regret, loading, onSelect }: { stats: PositionStats; regret: ApiRegret | null; loading: boolean; onSelect: (key: string) => void }) {
+  const tradesLabel = loading ? 'Loading' : stats.tradeCount === null ? 'Not available' : `${stats.tradeCount.toLocaleString('en-US')}${stats.tradesPartial ? '+' : ''}`;
+  const held = stats.longestHeld;
+  const tiles: { label: string; value: ReactNode; sub: ReactNode; key?: string | null; toneOf?: number | null }[] = [
+    {
+      label: 'In profit',
+      value: stats.tracked ? `${stats.inProfit} of ${stats.tracked}` : 'n/a',
+      sub: stats.tracked ? 'positions above their average buy' : 'No cost data for these coins',
+    },
+    {
+      label: 'Best position',
+      value: stats.best ? stats.best.symbol : 'n/a',
+      sub: stats.best ? <span className={tone(stats.best.sinceBuyPct)}>{pct(stats.best.sinceBuyPct, 0)} vs your buy</span> : 'Needs an average buy price',
+      key: stats.best?.key,
+    },
+    {
+      label: 'Worst position',
+      value: stats.worst ? stats.worst.symbol : 'n/a',
+      sub: stats.worst ? <span className={tone(stats.worst.sinceBuyPct)}>{pct(stats.worst.sinceBuyPct, 0)} vs your buy</span> : 'Needs two positions with a buy price',
+      key: stats.worst?.key,
+    },
+    { label: 'Trades', value: tradesLabel, sub: 'swaps in the last 6 months' },
+    {
+      label: 'Most traded',
+      value: loading ? 'Loading' : stats.mostTraded?.symbol ?? 'n/a',
+      sub: stats.mostTraded ? `${stats.mostTraded.trades} trades · ${usd(stats.mostTraded.volumeUsd, { compact: true })} volume` : 'No trades found',
+      key: stats.mostTraded?.key,
+    },
+    {
+      label: 'Longest held',
+      value: loading ? 'Loading' : held?.position.symbol ?? 'n/a',
+      sub: held
+        ? held.since !== null ? `since ${day(held.since)}` : `since before ${regret ? day(windowStart(regret)) : '6 months ago'}`
+        : 'No buys found in 6 months',
+      key: held?.position.key,
+    },
+  ];
+  return (
+    <section className="card">
+      <CardHead title="Your positions" note="SOL and stablecoins count as cash, so they’re left out" />
+      <div className="pos-tiles">
+        {tiles.map((t) => {
+          const Tag = t.key ? 'button' : 'div';
+          return (
+            <Tag key={t.label} className={`pos-tile ${t.key ? 'is-link' : ''}`} {...(t.key ? { type: 'button' as const, onClick: () => onSelect(t.key!) } : {})}>
+              <span className="pos-label">{t.label}</span>
+              <b>{t.value}</b>
+              <small>{t.sub}</small>
+            </Tag>
+          );
+        })}
+      </div>
+      {regret && (
+        <p className="footnote">
+          Trade figures cover {regret.partial ? `the ${Math.round(regret.coveredDays ?? regret.windowDays)} most recent days of a very busy wallet` : 'the last 6 months'} and the 12 coins this wallet traded most.
+        </p>
+      )}
+    </section>
+  );
+}
+
+function PositionDetail({ p, color, windowLong, regret, regretLoading }: { p: Position; color: string; windowLong: string; regret: ApiRegret | null; regretLoading: boolean }) {
+  const t = p.trades;
+  const heldLabel = !t ? '—' : t.heldSince !== null ? day(t.heldSince) : t.heldBefore ? `Before ${regret ? day(windowStart(regret)) : '6 months ago'}` : '—';
+  const rows: { label: string; value: ReactNode }[] = [
+    { label: 'Average buy', value: p.avgBuyUsd !== null ? price(p.avgBuyUsd) : 'Not known' },
+    { label: 'Price now', value: price(p.priceUsd) },
+    { label: 'Since your buy', value: <span className={tone(p.sinceBuyPct)}>{p.sinceBuyPct !== null ? pct(p.sinceBuyPct) : '—'}</span> },
+    { label: `Last ${windowLong}`, value: <span className={tone(p.windowReturnPct)}>{p.windowReturnPct !== null ? pct(p.windowReturnPct) : '—'}</span> },
+    { label: 'Unrealized PnL', value: <span className={tone(p.unrealizedUsd)}>{signedUsd(p.unrealizedUsd)}</span> },
+    { label: 'Realized PnL', value: <span className={tone(p.realizedUsd)}>{signedUsd(p.realizedUsd)}</span> },
+    { label: 'Trades, 6 months', value: t ? `${t.buys} buy${t.buys === 1 ? '' : 's'} · ${t.sells} sell${t.sells === 1 ? '' : 's'}` : regretLoading ? 'Loading' : 'None found' },
+    { label: 'Holding since', value: heldLabel },
+  ];
+  return (
+    <section className="card position-card">
+      <div className="pd-head">
+        <div>
+          <span className="pos-label">Position</span>
+          <h3><i className="swatch" style={{ background: color }} />{p.symbol}<small>{p.name}</small></h3>
+        </div>
+        <div className="pd-value">
+          <b>{usd(p.valueUsd)}</b>
+          <span className="muted">{pct(p.sharePct, 1, false)} of portfolio · <span className={tone(p.change24hPct)}>{pct(p.change24hPct)} 24h</span></span>
+        </div>
+      </div>
+      {p.tok && p.tok.series.length > 1 && <PositionChart p={p} />}
+      <dl className="pd-grid">
+        {rows.map((r) => (
+          <div key={r.label}><dt>{r.label}</dt><dd>{r.value}</dd></div>
+        ))}
+      </dl>
+      {p.cash && <p className="footnote">Koku treats {p.symbol} as cash, since it’s what this wallet trades with, so it’s left out of the position stats.</p>}
+      {!p.cash && !t && !regretLoading && <p className="footnote">Koku found no trades in {p.symbol} among this wallet’s 12 most traded coins in the last 6 months.</p>}
+    </section>
+  );
+}
+
+function PositionChart({ p }: { p: Position }) {
+  const tok = p.tok!;
+  const W = 340;
+  const H = 96;
+  const pts = tok.series;
+  const t0 = pts[0][0];
+  const t1 = pts[pts.length - 1][0];
+  const closes = pts.map((x) => x[2]);
+  const marks = [...tok.buys, ...tok.sells].filter((f) => f.t >= t0).map((f) => f.priceUsd);
+  const ref = [...closes, ...marks, ...(p.avgBuyUsd ? [p.avgBuyUsd] : [])];
+  const lo = Math.min(...ref);
+  const hi = Math.max(...ref);
+  const x = (t: number) => ((Math.min(Math.max(t, t0), t1) - t0) / Math.max(1, t1 - t0)) * W;
+  const y = (v: number) => H - 6 - ((v - lo) / Math.max(1e-18, hi - lo)) * (H - 12);
+  const line = pts.map((q, i) => `${i ? 'L' : 'M'}${x(q[0]).toFixed(1)} ${y(q[2]).toFixed(1)}`).join(' ');
+  const area = `${line} L${W} ${H} L0 ${H} Z`;
+  const up = (p.sinceBuyPct ?? 0) >= 0;
+  return (
+    <figure className="pd-chart">
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={`${p.symbol} price over the last 6 months, with your buys and sells`}>
+        <defs>
+          <linearGradient id={`pd-fill-${p.key}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor={up ? '#5ed4a0' : '#ff7b72'} stopOpacity="0.22" />
+            <stop offset="1" stopColor={up ? '#5ed4a0' : '#ff7b72'} stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <path d={area} fill={`url(#pd-fill-${p.key})`} />
+        <path d={line} className={`pd-line ${up ? 'up' : 'down'}`} vectorEffect="non-scaling-stroke" />
+        {p.avgBuyUsd !== null && <line x1="0" x2={W} y1={y(p.avgBuyUsd)} y2={y(p.avgBuyUsd)} className="pd-avg" vectorEffect="non-scaling-stroke" />}
+      </svg>
+      <div className="pd-dots" aria-hidden="true">
+        {tok.buys.filter((f) => f.t >= t0).map((f) => <i key={`b${f.tx}${f.t}`} className="buy" style={{ left: `${(x(f.t) / W) * 100}%`, top: `${(y(f.priceUsd) / H) * 100}%` }} />)}
+        {tok.sells.filter((f) => f.t >= t0).map((f) => <i key={`s${f.tx}${f.t}`} className="sell" style={{ left: `${(x(f.t) / W) * 100}%`, top: `${(y(f.priceUsd) / H) * 100}%` }} />)}
+      </div>
+      <figcaption>
+        <span>Last 6 months</span>
+        <span><i className="buy" />Buys <i className="sell" />Sells{p.avgBuyUsd !== null && <><i className="avg" />Your average buy</>}</span>
+      </figcaption>
+    </figure>
   );
 }
 

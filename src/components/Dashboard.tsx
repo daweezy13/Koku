@@ -614,6 +614,7 @@ function HoldingsTab({ state, regret, regretLoading, windowLong }: { state: Stat
     positions.slice(0, 7).forEach((p, i) => m.set(p.key, SLICE_COLORS[i]));
     return m;
   }, [positions]);
+  const chartDates = useMemo(() => state.analysis?.chart.map((r) => r.date) ?? null, [state.analysis]);
   const detailRef = useRef<HTMLDivElement>(null);
   const pick = (key: string) => {
     setPicked(key);
@@ -636,6 +637,7 @@ function HoldingsTab({ state, regret, regretLoading, windowLong }: { state: Stat
               regret={regret}
               regretLoading={regretLoading}
               prices={state.analysis?.prices[selected.key] ?? null}
+              dates={chartDates}
             />
           )}
         </div>
@@ -778,7 +780,7 @@ function PositionsSummary({ stats, regret, loading, onSelect, windowLong }: { st
   );
 }
 
-function PositionDetail({ p, color, windowLong, regret, regretLoading, prices }: { p: Position; color: string; windowLong: string; regret: ApiRegret | null; regretLoading: boolean; prices: (number | null)[] | null }) {
+function PositionDetail({ p, color, windowLong, regret, regretLoading, prices, dates }: { p: Position; color: string; windowLong: string; regret: ApiRegret | null; regretLoading: boolean; prices: (number | null)[] | null; dates: string[] | null }) {
   const t = p.trades;
   const heldLabel = !t ? '—' : t.heldSince !== null ? day(t.heldSince) : t.heldBefore && !regret?.partial ? `Before ${regret ? day(windowStart(regret)) : '6 months ago'}` : '—';
   const rows: { label: string; value: ReactNode }[] = [
@@ -788,7 +790,7 @@ function PositionDetail({ p, color, windowLong, regret, regretLoading, prices }:
     { label: windowLong.replace(/^the l/, 'L'), value: <span className={tone(p.windowReturnPct)}>{p.windowReturnPct !== null ? pct(p.windowReturnPct) : '—'}</span> },
     { label: 'Unrealized PnL', value: <span className={tone(p.unrealizedUsd)}>{signedUsd(p.unrealizedUsd)}</span> },
     { label: 'Realized PnL', value: <span className={tone(p.realizedUsd)}>{signedUsd(p.realizedUsd)}</span> },
-    { label: 'Trades, 6 months', value: t ? `${t.buys} buy${t.buys === 1 ? '' : 's'} · ${t.sells} sell${t.sells === 1 ? '' : 's'}${regret?.partial ? ' found' : ''}` : regretLoading ? 'Loading' : 'None found' },
+    { label: 'Trades', value: t ? `${t.buys} buy${t.buys === 1 ? '' : 's'} · ${t.sells} sell${t.sells === 1 ? '' : 's'}${regret?.partial ? ' found' : ''}` : regretLoading ? 'Loading' : 'None found' },
     { label: regret?.partial ? 'First buy found' : 'Holding since', value: heldLabel },
   ];
   return (
@@ -803,9 +805,7 @@ function PositionDetail({ p, color, windowLong, regret, regretLoading, prices }:
           <span className="muted">{pct(p.sharePct, 1, false)} of portfolio · <span className={tone(p.change24hPct)}>{pct(p.change24hPct)} 24h</span></span>
         </div>
       </div>
-      {p.tok && p.tok.series.length > 1
-        ? <PositionChart p={p} />
-        : prices && prices.filter((v) => v !== null).length > 1 && <WindowChart p={p} prices={prices} windowLong={windowLong} />}
+      <PositionChart p={p} prices={prices} dates={dates} windowLong={windowLong} />
       <dl className="pd-grid">
         {rows.map((r) => (
           <div key={r.label}><dt>{r.label}</dt><dd>{r.value}</dd></div>
@@ -820,76 +820,61 @@ function PositionDetail({ p, color, windowLong, regret, regretLoading, prices }:
   );
 }
 
-function WindowChart({ p, prices, windowLong }: { p: Position; prices: (number | null)[]; windowLong: string }) {
+/**
+ * The coin's price with your buys and sells on it. Prefers Coingecko's daily
+ * price for the chosen period; falls back to the trading pool's daily candles.
+ */
+function PositionChart({ p, prices, dates, windowLong }: { p: Position; prices: (number | null)[] | null; dates: string[] | null; windowLong: string }) {
   const W = 340;
   const H = 96;
-  const pts = prices.map((v, i) => [i, v] as const).filter((q): q is readonly [number, number] => q[1] !== null);
-  const ref = [...pts.map((q) => q[1]), ...(p.avgBuyUsd ? [p.avgBuyUsd] : [])];
-  const lo = Math.min(...ref);
-  const hi = Math.max(...ref);
-  const x = (i: number) => (i / Math.max(1, prices.length - 1)) * W;
-  const y = (v: number) => H - 6 - ((v - lo) / Math.max(1e-18, hi - lo)) * (H - 12);
-  const line = pts.map((q, i) => `${i ? 'L' : 'M'}${x(q[0]).toFixed(1)} ${y(q[1]).toFixed(1)}`).join(' ');
-  const area = `${line} L${x(pts[pts.length - 1][0])} ${H} L${x(pts[0][0])} ${H} Z`;
-  const up = pts[pts.length - 1][1] >= pts[0][1];
-  return (
-    <figure className="pd-chart">
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={`${p.symbol} price over ${windowLong}`}>
-        <defs>
-          <linearGradient id={`pd-wfill-${p.key}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor={up ? '#5ed4a0' : '#ff7b72'} stopOpacity="0.22" />
-            <stop offset="1" stopColor={up ? '#5ed4a0' : '#ff7b72'} stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        <path d={area} fill={`url(#pd-wfill-${p.key})`} />
-        <path d={line} className={`pd-line ${up ? 'up' : 'down'}`} vectorEffect="non-scaling-stroke" />
-        {p.avgBuyUsd !== null && <line x1="0" x2={W} y1={y(p.avgBuyUsd)} y2={y(p.avgBuyUsd)} className="pd-avg" vectorEffect="non-scaling-stroke" />}
-      </svg>
-      <figcaption>
-        <span>Price over {windowLong}</span>
-        {p.avgBuyUsd !== null && <span><i className="avg" />Your average buy</span>}
-      </figcaption>
-    </figure>
-  );
-}
-
-function PositionChart({ p }: { p: Position }) {
-  const tok = p.tok!;
-  const W = 340;
-  const H = 96;
-  const pts = tok.series;
+  let pts: [number, number][] = [];
+  let caption = '';
+  if (prices && dates && prices.filter((v) => v !== null).length > 1) {
+    pts = prices.flatMap((v, i) => (v === null ? [] : [[Date.parse(dates[i] + 'T00:00:00Z') / 1000, v] as [number, number]]));
+    caption = `Price over ${windowLong}`;
+  } else if (p.tok && p.tok.series.length >= 10) {
+    pts = p.tok.series.map((q) => [q[0], q[2]] as [number, number]);
+    caption = 'Price over the last 6 months';
+  }
+  if (pts.length < 2) return null;
   const t0 = pts[0][0];
-  const t1 = pts[pts.length - 1][0];
-  const closes = pts.map((x) => x[2]);
-  const marks = [...tok.buys, ...tok.sells].filter((f) => f.t >= t0).map((f) => f.priceUsd);
-  const ref = [...closes, ...marks, ...(p.avgBuyUsd ? [p.avgBuyUsd] : [])];
+  const t1 = pts[pts.length - 1][0] + 86400;
+  const inRange = (f: { t: number }) => f.t >= t0 && f.t <= t1;
+  const buys = (p.tok?.buys ?? []).filter(inRange);
+  const sells = (p.tok?.sells ?? []).filter(inRange);
+  const ref = [...pts.map((q) => q[1]), ...buys.map((f) => f.priceUsd), ...sells.map((f) => f.priceUsd), ...(p.avgBuyUsd ? [p.avgBuyUsd] : [])];
   const lo = Math.min(...ref);
   const hi = Math.max(...ref);
   const x = (t: number) => ((Math.min(Math.max(t, t0), t1) - t0) / Math.max(1, t1 - t0)) * W;
   const y = (v: number) => H - 6 - ((v - lo) / Math.max(1e-18, hi - lo)) * (H - 12);
-  const line = pts.map((q, i) => `${i ? 'L' : 'M'}${x(q[0]).toFixed(1)} ${y(q[2]).toFixed(1)}`).join(' ');
-  const area = `${line} L${W} ${H} L0 ${H} Z`;
-  const up = (p.sinceBuyPct ?? 0) >= 0;
+  const line = pts.map((q, i) => `${i ? 'L' : 'M'}${x(q[0]).toFixed(1)} ${y(q[1]).toFixed(1)}`).join(' ');
+  const area = `${line} L${x(pts[pts.length - 1][0]).toFixed(1)} ${H} L0 ${H} Z`;
+  const up = pts[pts.length - 1][1] >= pts[0][1];
+  const id = `pd-fill-${p.key.replace(/[^a-z0-9]/gi, '')}`;
   return (
     <figure className="pd-chart">
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={`${p.symbol} price over the last 6 months, with your buys and sells`}>
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={`${p.symbol} ${caption.toLowerCase()}, with your buys and sells`}>
         <defs>
-          <linearGradient id={`pd-fill-${p.key}`} x1="0" y1="0" x2="0" y2="1">
+          <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor={up ? '#5ed4a0' : '#ff7b72'} stopOpacity="0.22" />
             <stop offset="1" stopColor={up ? '#5ed4a0' : '#ff7b72'} stopOpacity="0" />
           </linearGradient>
         </defs>
-        <path d={area} fill={`url(#pd-fill-${p.key})`} />
+        <path d={area} fill={`url(#${id})`} />
         <path d={line} className={`pd-line ${up ? 'up' : 'down'}`} vectorEffect="non-scaling-stroke" />
         {p.avgBuyUsd !== null && <line x1="0" x2={W} y1={y(p.avgBuyUsd)} y2={y(p.avgBuyUsd)} className="pd-avg" vectorEffect="non-scaling-stroke" />}
       </svg>
       <div className="pd-dots" aria-hidden="true">
-        {tok.buys.filter((f) => f.t >= t0).map((f) => <i key={`b${f.tx}${f.t}`} className="buy" style={{ left: `${(x(f.t) / W) * 100}%`, top: `${(y(f.priceUsd) / H) * 100}%` }} />)}
-        {tok.sells.filter((f) => f.t >= t0).map((f) => <i key={`s${f.tx}${f.t}`} className="sell" style={{ left: `${(x(f.t) / W) * 100}%`, top: `${(y(f.priceUsd) / H) * 100}%` }} />)}
+        {buys.map((f, i) => <i key={`b${i}`} className="buy" title={`Bought at ${price(f.priceUsd)}`} style={{ left: `${(x(f.t) / W) * 100}%`, top: `${(y(f.priceUsd) / H) * 100}%` }} />)}
+        {sells.map((f, i) => <i key={`s${i}`} className="sell" title={`Sold at ${price(f.priceUsd)}`} style={{ left: `${(x(f.t) / W) * 100}%`, top: `${(y(f.priceUsd) / H) * 100}%` }} />)}
       </div>
       <figcaption>
-        <span>Last 6 months</span>
-        <span><i className="buy" />Buys <i className="sell" />Sells{p.avgBuyUsd !== null && <><i className="avg" />Your average buy</>}</span>
+        <span>{caption}</span>
+        <span>
+          {buys.length > 0 && <><i className="buy" />Buys</>}
+          {sells.length > 0 && <><i className="sell" />Sells</>}
+          {p.avgBuyUsd !== null && <><i className="avg" />Your average buy</>}
+        </span>
       </figcaption>
     </figure>
   );

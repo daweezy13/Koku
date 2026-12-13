@@ -10,6 +10,7 @@ import ChartFrame from './ChartFrame';
 import { useCompare, useCompareList } from '../lib/compare';
 import PaperHands, { paperScore, useRegretSummary } from './PaperHands';
 import Rivals from './Rivals';
+import ShareSheet from './ShareSheet';
 import { useRegret, useRivals } from '../lib/useExtras';
 import type { RegretSummary } from '../lib/regret';
 import { isStable } from '../lib/analytics';
@@ -452,6 +453,7 @@ function Verdict({ analysis, windowLong }: { analysis: Analysis; windowLong: str
 }
 
 function ShareButton({ analysis, days, windowLong, summary }: { analysis: Analysis; days: WindowDays; windowLong: string; summary: RegretSummary | null }) {
+  const [open, setOpen] = useState(false);
   if (!analysis.you) return null;
   const q = new URLSearchParams();
   q.set('d', String(days));
@@ -459,7 +461,6 @@ function ShareButton({ analysis, days, windowLong, summary }: { analysis: Analys
   for (const b of analysis.benchmarks) if (b.edgePts !== null) q.set(b.id, b.edgePts.toFixed(1));
   const paperCost = summary && summary.verdicts.length > 0 ? summary.costUsd - summary.savedUsd : null;
   if (paperCost !== null) q.set('ph', Math.round(paperCost).toString());
-  const cardUrl = `${window.location.origin}/s?${q.toString()}`;
   const beat = analysis.benchmarks.filter((b) => b.edgePts !== null && b.edgePts > 0).map((b) => b.label);
   const counted = analysis.benchmarks.filter((b) => b.edgePts !== null).length;
   const list = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
@@ -469,22 +470,14 @@ function ShareButton({ analysis, days, windowLong, summary }: { analysis: Analys
   ];
   if (paperCost !== null && paperCost > 0) lines.push(`Cost of selling early (last 6 months): ${usd(paperCost, { compact: true })}.`);
   lines.push('See how yours compares on Koku.');
-  const href = `https://x.com/intent/post?text=${encodeURIComponent(lines.join(' '))}&url=${encodeURIComponent(cardUrl)}`;
   return (
     <div className="share-row">
-      <a className="btn btn-light" href={href} target="_blank" rel="noopener noreferrer">
-        <XMark /> Post your scorecard
-      </a>
-      <a className="btn btn-quiet" href={`/api/card?${q.toString()}&v=2`} target="_blank" rel="noopener noreferrer">Preview card</a>
+      <button className="btn btn-light" onClick={() => setOpen(true)}>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" /></svg>
+        Share your scorecard
+      </button>
+      {open && <ShareSheet query={q} hasExtra={paperCost !== null && Math.abs(paperCost) >= 1} postText={lines.join(' ')} onClose={() => setOpen(false)} />}
     </div>
-  );
-}
-
-function XMark() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
-      <path d="M18.9 2H22l-6.8 7.8L23 22h-6.2l-4.8-6.3L6.4 22H3.3l7.3-8.3L1 2h6.3l4.4 5.8L18.9 2Zm-1.1 18h1.7L6.3 3.9H4.5L17.8 20Z" />
-    </svg>
   );
 }
 

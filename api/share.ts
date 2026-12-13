@@ -16,7 +16,8 @@ export default function handler(req: Request): Response {
   const q = new URLSearchParams({ d: String(input.days), r: input.you.toFixed(1) });
   for (const e of input.edges) if (e.pts !== null) q.set(e.id, e.pts.toFixed(1));
   if (input.paperHandsUsd !== null) q.set('ph', String(Math.round(input.paperHandsUsd)));
-  const image = `${origin}/api/card?${q}&v=2`;
+  if (url.searchParams.get('t') === 'gold') q.set('t', 'gold');
+  const image = `${origin}/api/card?${q}&v=3`;
 
   const won = input.edges.filter((e) => e.pts !== null && e.pts > 0).length;
   const counted = input.edges.filter((e) => e.pts !== null).length;

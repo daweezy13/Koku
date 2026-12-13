@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cardTree, compactUsd, parseCard } from '../../api/_lib/card';
+import { cardHeadline, cardTree, compactUsd, parseCard } from '../../api/_lib/card';
 
 describe('share card', () => {
   it('parses numbers only and clamps them', () => {
@@ -14,7 +14,9 @@ describe('share card', () => {
 
   it('builds a tree that says which benchmarks were beaten', () => {
     const tree = JSON.stringify(cardTree(parseCard(new URLSearchParams('r=5&gold=1&btc=-1&spx=2'))!, 'example.app'));
-    expect(tree).toContain('Beat gold and the S&P\u00a0500. Trailed Bitcoin.');
+    expect(tree).toContain('Beat gold and the S&P\u00a0500');
+    expect(tree).toContain('TRAILED');
+    expect(cardHeadline(parseCard(new URLSearchParams('r=-5&gold=-1&btc=-1&spx=-2'))!)).toBe('Trailed all three benchmarks');
     expect(tree).toContain('Data by Coingecko API');
     expect(compactUsd(-12345)).toBe('$12.3K');
   });

@@ -11,21 +11,36 @@ import { shortAddress } from '../lib/format';
 
 const STEPS = [
   {
+    kicker: 'Overview',
+    title: <>Your portfolio, <em>at a glance</em>.</>,
+    text: 'See what your Solana wallet is worth, how it moved today and how it did over the period you pick, all on one card.',
+  },
+  {
+    kicker: 'Holdings',
+    title: <>Everything you <em>hold</em>.</>,
+    text: 'Every token, what it’s worth and how much of your portfolio it makes up, with the profit or loss on each.',
+  },
+  {
     kicker: 'Benchmarks',
-    title: <>Your portfolio, <em>measured</em>.</>,
-    text: 'Koku reads your Solana wallet through Coingecko and measures it against gold, Bitcoin and the S&P 500. See at a glance whether your picks beat the obvious alternatives.',
+    title: <>Measured against the <em>market</em>.</>,
+    text: 'Koku races your portfolio against gold, Bitcoin and the S&P 500 from the same starting point, so you can see whether your picks beat the obvious alternatives.',
   },
   {
     kicker: 'Exits',
     title: <>Every exit, <em>reviewed</em>.</>,
-    text: 'Each coin you sold is valued today and at its later peak, so you can see where selling saved you money and where it cost you. Tap a coin to see your trades on its chart.',
+    text: 'Each coin you sold is valued today and at its later peak, so you can see where selling saved you money and where it cost you.',
   },
   {
     kicker: 'Leaderboard',
     title: <>Ranked against the <em>best</em>.</>,
-    text: 'Your profit and entry price, ranked against the 50 most profitable traders on your biggest coins. Then share your scorecard on X in one tap.',
+    text: 'Your profit and entry price, ranked against the 50 most profitable traders on your biggest coins. Then share your scorecard in one tap.',
   },
 ] as const;
+
+/** The tour's last step, where a profile is made. */
+export const PROFILE_STEP = STEPS.length;
+
+const VISUALS = [OverviewVisual, HoldingsVisual, RaceVisual, ExitVisual, RankVisual];
 
 interface Props {
   start?: number;
@@ -59,13 +74,13 @@ export default function Onboarding({ start = 0, prefill = null, onClose, onOpen 
       <div className="tour">
         <div className="tour-top">
           <span className="tour-brand"><LogoMark size={22} /> Welcome to Koku</span>
-          {step < last && <button className="link-btn tight" onClick={() => go(last)}>Skip to profile</button>}
+          {step < last && <button className="link-btn tight" onClick={() => go(last)}>Skip to get started</button>}
         </div>
 
         <div className="tour-stage" key={step} data-dir={dir}>
           {step < last ? (
             <>
-              <div className="tour-visual" aria-hidden="true">{step === 0 ? <RaceVisual /> : step === 1 ? <ExitVisual /> : <RankVisual />}</div>
+              <div className="tour-visual" aria-hidden="true">{(() => { const V = VISUALS[step]; return <V />; })()}</div>
               <div className="tour-copy">
                 <p className="eyebrow">{String(step + 1).padStart(2, '0')} · {STEPS[step].kicker}</p>
                 <h2>{STEPS[step].title}</h2>
@@ -93,7 +108,7 @@ export default function Onboarding({ start = 0, prefill = null, onClose, onOpen 
             <div className="tour-nav">
               {step > 0 && <button className="btn btn-quiet sm" onClick={() => go(step - 1)}>Back</button>}
               <button className="btn btn-primary sm" data-autofocus onClick={() => go(step + 1)}>
-                {step === last - 1 ? 'Create your profile' : 'Next'}
+                {step === last - 1 ? 'Get started' : 'Next'}
               </button>
             </div>
           )}
@@ -127,12 +142,19 @@ function ProfileStep({ profile, prefill, onDone }: { profile: Profile | null; pr
   };
 
   return (
-    <form className="profile-step" onSubmit={submit}>
-      <div className="tour-copy">
-        <p className="eyebrow">04 · Your profile</p>
-        <h2>Make it <em>yours</em>.</h2>
-        <p>Save your name, wallets and a default period so Koku is ready next time. It’s stored only in this browser, with no password or email.</p>
+    <form className="profile-step get-started" onSubmit={submit}>
+      <div className="gs-head">
+        <span className="gs-mark"><LogoMark size={40} /></span>
+        <div className="tour-copy">
+          <p className="eyebrow">Last step · Your profile</p>
+          <h2>Create a profile to <em>get started</em>.</h2>
+        </div>
       </div>
+      <ul className="gs-perks">
+        <li><i />Your wallets saved and one tap apart</li>
+        <li><i />Koku opens on the period you like</li>
+        <li><i />Kept in this browser. No email or password</li>
+      </ul>
       <label className="field">
         <span>What should we call you?</span>
         <input value={name} onChange={(e) => { setName(e.target.value); setError(null); }} placeholder="Your name or handle" maxLength={40} autoComplete="nickname" data-autofocus />
@@ -156,9 +178,7 @@ function ProfileStep({ profile, prefill, onDone }: { profile: Profile | null; pr
         </div>
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
-      <div className="profile-submit">
-        <button className="btn btn-primary" type="submit">{address.trim() ? 'Create profile and open wallet' : 'Create profile'}</button>
-      </div>
+      <button className="btn btn-primary lg gs-cta" type="submit">{address.trim() ? 'Create my profile and open my wallet' : 'Create my profile'}</button>
     </form>
   );
 }
@@ -167,7 +187,7 @@ function AllSet({ profile, onOpen, onClose }: { profile: Profile; onOpen: (a: st
   return (
     <div className="profile-step">
       <div className="tour-copy">
-        <p className="eyebrow">04 · Your profile</p>
+        <p className="eyebrow">Your profile</p>
         <h2>You’re all set, <em>{profile.name}</em>.</h2>
         <p>{profile.wallets.length ? 'Pick a saved wallet to open, or close this and sign in with another.' : 'Sign in with your wallet on the home page and it’s saved to your profile.'}</p>
       </div>
@@ -182,6 +202,43 @@ function AllSet({ profile, onOpen, onClose }: { profile: Profile; onOpen: (a: st
 }
 
 /* ---------- Step pictures: decorative, no real data ---------- */
+
+function OverviewVisual() {
+  return (
+    <div className="tv tv-overview">
+      <div className="tv-head"><span>Portfolio value</span><span className="up">+2.1% today</span></div>
+      <div className="tv-big">$12,480</div>
+      <p className="tv-verdict">Over the last 90 days, your portfolio has gained <b className="up">18.4%</b>.</p>
+      <div className="tv-chips">
+        {BENCHMARKS.map((b, i) => <span key={b.id} style={{ ['--accent' as string]: b.color, animationDelay: `${150 + i * 90}ms` }}><i />vs {b.label} <b className={i === 1 ? 'down' : 'up'}>{i === 1 ? 'Behind' : 'Ahead'}</b></span>)}
+      </div>
+    </div>
+  );
+}
+
+function HoldingsVisual() {
+  const rows = [
+    { c: 'COIN A', v: '$5,240', p: 42, color: '#ffc53d' },
+    { c: 'COIN B', v: '$3,120', p: 25, color: '#7fa8ff' },
+    { c: 'COIN C', v: '$2,370', p: 19, color: '#63d7cf' },
+    { c: 'Other', v: '$1,750', p: 14, color: '#6e7891' },
+  ];
+  let start = 0;
+  const arcs = rows.map((r) => { const a = { ...r, start }; start += r.p; return a; });
+  return (
+    <div className="tv tv-hold">
+      <div className="tv-head"><span>Example holdings</span><b>4 tokens</b></div>
+      <div className="tv-hold-body">
+        <svg viewBox="0 0 42 42" className="tv-donut">
+          {arcs.map((a, i) => <circle key={a.c} cx="21" cy="21" r="15.9" fill="none" stroke={a.color} strokeWidth="5" strokeDasharray={`${a.p - 1.2} ${100 - a.p + 1.2}`} strokeDashoffset={25 - a.start} style={{ animationDelay: `${i * 90}ms` }} />)}
+        </svg>
+        <div className="tv-hold-list">
+          {rows.map((r, i) => <div key={r.c} className="tv-row" style={{ animationDelay: `${120 + i * 80}ms` }}><b><i style={{ background: r.color }} />{r.c}</b><span>{r.v}</span><span>{r.p}%</span></div>)}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function RaceVisual() {
   return (

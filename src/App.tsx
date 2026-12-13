@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import Onboarding from './components/Onboarding';
+import Onboarding, { PROFILE_STEP } from './components/Onboarding';
 import { ProfileMenu, ProfileSheet } from './components/Profile';
 import { addWallet, markTourSeen, tourSeen, useProfile } from './lib/profile';
 import Landing from './components/Landing';
@@ -74,7 +74,7 @@ export default function App() {
     setNotice(null);
     open(a);
     if (profile) setProfile(addWallet(profile, a, profile.wallets.length ? undefined : 'Main wallet'));
-    else startTour(3, a);
+    else startTour(PROFILE_STEP, a);
   };
   const signIn = useSignIn(signedIn);
   const guardedOpen = (a: string, d?: WindowDays) => { if (canOpen(a)) open(a, d); else { setAddress(null); void signIn.run(a); } };
@@ -100,7 +100,7 @@ export default function App() {
           {address && <button className="btn btn-quiet sm" onClick={reset}>Change wallet</button>}
           {profile
             ? <ProfileMenu profile={profile} current={address} onOpen={(a) => guardedOpen(a)} onEdit={() => setEditing(true)} onTour={() => startTour(0)} onSignOut={leave} />
-            : address && !isDemo && <button className="btn btn-ghost sm" onClick={() => startTour(3, address)}>Create profile</button>}
+            : address && !isDemo && <button className="btn btn-ghost sm" onClick={() => startTour(PROFILE_STEP, address)}>Create profile</button>}
         </div>
       </header>
 

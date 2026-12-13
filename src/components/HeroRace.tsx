@@ -97,7 +97,7 @@ export default function HeroRace() {
     <figure ref={stage} className="preview hero-race" aria-label="Example: a made-up portfolio racing gold, Bitcoin and the S&P 500">
       <div className="preview-top">
         <span className="eyebrow">Example portfolio</span>
-        <div className="preview-pills" role="radiogroup" aria-label="Window">
+        <div className="preview-pills" role="radiogroup" aria-label="Time period">
           {VIEWS.map((w, n) => (
             <button key={w.label} role="radio" aria-checked={n === view} className={n === view ? 'on' : ''} onClick={() => { setView(n); setScrubbing(false); setRun((r) => Math.abs(r) + 1); }}>{w.label}</button>
           ))}

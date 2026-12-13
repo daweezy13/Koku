@@ -13,13 +13,13 @@ export default function Rivals({ ranks, loading, error, asked, missing }: Props)
   if (asked === 0) {
     return (
       <section className="card rivals">
-        <p className="muted">This wallet has no trading history on Solana to rank yet.</p>
+        <p className="muted">This wallet has no trades to rank yet.</p>
       </section>
     );
   }
   return (
     <section className="card rivals">
-      {loading && <div className="loading inline"><span className="ruler"><i /><i /><i /><i /><i /></span><span>Pulling each coin’s leaderboard…</span></div>}
+      {loading && <div className="loading inline"><span className="ruler"><i /><i /><i /><i /><i /></span><span>Loading leaderboards…</span></div>}
       {!loading && error && <p className="muted">Couldn’t load the leaderboards right now. {error}</p>}
       {!loading && !error && ranks.length === 0 && (
         <p className="muted">None of your coins have a leaderboard yet. Coingecko only ranks traders on some tokens, mostly ones launched since September 2023.</p>
@@ -31,9 +31,9 @@ export default function Rivals({ ranks, loading, error, asked, missing }: Props)
       )}
       {!loading && (ranks.length > 0 || missing.length > 0) && (
         <p className="footnote">
-          Your {asked} biggest coins by amount bought, leaving out SOL and stablecoins.
-          {missing.length > 0 && ` No leaderboard from Coingecko for ${missing.join(', ')}.`}
-          {' '}Entry prices more than 10x from the top traders’ median are left out.
+          Your {asked} biggest coins by amount bought, excluding SOL and stablecoins.
+          {missing.length > 0 && ` Coingecko has no leaderboard for ${missing.join(', ')}.`}
+          {' '}Entry prices more than 10x away from the top traders’ median are excluded.
         </p>
       )}
     </section>
@@ -57,10 +57,10 @@ function RivalRow({ r }: { r: RivalRank }) {
       </div>
       <p className="rival-line">
         {cheaperShare !== null
-          ? <>You paid {price(r.myAvgBuyUsd)} a token against a median of {price(r.medianAvgBuyUsd)}, cheaper than <b>{r.cheaperThan}</b> of {r.buyersCompared} top traders.</>
-          : <>No buy price on record for you.</>}
+          ? <>You paid {price(r.myAvgBuyUsd)} per token versus a median of {price(r.medianAvgBuyUsd)}, less than <b>{r.cheaperThan}</b> of {r.buyersCompared} top traders.</>
+          : <>No buy price on record.</>}
         {' '}You realized <b className={(r.myRealizedUsd ?? 0) >= 0 ? 'up' : 'down'}>{signedUsd(r.myRealizedUsd)}</b>
-        {bestName && r.best?.realizedUsd !== null && <>; the leader, {bestName}, took <b>{usd(r.best!.realizedUsd, { compact: true })}</b></>}.
+        {bestName && r.best?.realizedUsd !== null && <>; the top trader, {bestName}, made <b>{usd(r.best!.realizedUsd, { compact: true })}</b></>}.
       </p>
     </div>
   );

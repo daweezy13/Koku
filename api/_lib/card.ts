@@ -143,7 +143,7 @@ export function cardTree(c: CardInput, host: string): El {
 
   const ph = c.paperHandsUsd;
   const extra = ph === null || Math.abs(ph) < 1 ? null : div({ marginTop: 26, alignItems: 'baseline', fontFamily: SANS, fontSize: 22, color: MUTED }, [
-    ph > 0 ? 'Paper hands tax' : 'Saved by selling',
+    ph > 0 ? 'Cost of selling early' : 'Saved by selling',
     div({ marginLeft: 12, fontFamily: MONO, fontWeight: 500, fontSize: 26, color: ph > 0 ? DOWN : UP }, compactUsd(Math.abs(ph))),
   ]);
 
@@ -185,5 +185,5 @@ export function cardTree(c: CardInput, host: string): El {
 
 /** Every character the card can draw, so the font subsets cover it. */
 export function cardText(c: CardInput, host: string): string {
-  return `koku SOLANA · LAST ${windowLabel(c.days).toUpperCase()} MY PORTFOLIO RETURN OVER THE SAME You Gold Bitcoin S&P 500 no data – ${cardSentence(c)} Paper hands tax Saved by selling Race your wallet at ${host} Data by Coingecko API 0123456789.,+−%$KMB`;
+  return `koku SOLANA · LAST ${windowLabel(c.days).toUpperCase()} MY PORTFOLIO RETURN OVER THE SAME You Gold Bitcoin S&P 500 no data – ${cardSentence(c)} Cost of selling early Saved by selling Race your wallet at ${host} Data by Coingecko API 0123456789.,+−%$KMB`;
 }

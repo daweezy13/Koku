@@ -26,12 +26,12 @@ export default function CoinChart({ tok }: { tok: RegretToken }) {
     : null;
 
   return (
-    <ChartFrame title={`${tok.symbol}: price, with your buys and sells`} file={`koku-${tok.symbol.toLowerCase().replace(/[^a-z0-9]+/g, '')}`} className="coin-chart">
+    <ChartFrame title={`${tok.symbol} price with your buys and sells`} file={`koku-${tok.symbol.toLowerCase().replace(/[^a-z0-9]+/g, '')}`} className="coin-chart">
       <div className="legend">
         <span className="legend-item static"><i style={{ background: 'rgba(255,255,255,0.7)' }} />{tok.symbol} daily close</span>
         {buys.length > 0 && <span className="legend-item static"><i className="pt" style={{ background: 'var(--up)' }} />Your buys</span>}
         {sells.length > 0 && <span className="legend-item static"><i className="pt" style={{ background: 'var(--down)' }} />Your sells</span>}
-        {peak && <span className="legend-note">High after you sold: {price(peak.high)} on {fmtDay(peak.t)}</span>}
+        {peak && <span className="legend-note">Peak after you sold: {price(peak.high)} on {fmtDay(peak.t)}</span>}
       </div>
       <ResponsiveContainer width="100%" height={220}>
         <ComposedChart data={rows} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>

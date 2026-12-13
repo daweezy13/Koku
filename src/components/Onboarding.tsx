@@ -13,17 +13,17 @@ const STEPS = [
   {
     kicker: 'Benchmarks',
     title: <>Your portfolio, <em>measured</em>.</>,
-    text: 'Koku reads any Solana wallet through Coingecko and replays it against gold, Bitcoin and the S&P 500. One look tells you if your picks beat the boring choice.',
+    text: 'Koku reads your Solana wallet through Coingecko and measures it against gold, Bitcoin and the S&P 500. See at a glance whether your picks beat the obvious alternatives.',
   },
   {
     kicker: 'Exits',
     title: <>Every exit, <em>reviewed</em>.</>,
-    text: 'Each coin you sold is priced today and at its later top, so you see where selling saved you and where it cost you. Tap a coin to see your sells on its chart.',
+    text: 'Each coin you sold is valued today and at its later peak, so you can see where selling saved you money and where it cost you. Tap a coin to see your trades on its chart.',
   },
   {
     kicker: 'Leaderboard',
     title: <>Ranked against the <em>best</em>.</>,
-    text: 'Your profit and entry price, lined up against the 50 most profitable traders on every coin you traded. Then post your scorecard to X in one tap.',
+    text: 'Your profit and entry price, ranked against the 50 most profitable traders on your biggest coins. Then share your scorecard on X in one tap.',
   },
 ] as const;
 
@@ -112,7 +112,7 @@ function ProfileStep({ profile, prefill, onDone }: { profile: Profile | null; pr
 
   const phantom = async () => {
     setError(null); setBusy(true);
-    try { setAddress(await signInWithWallet()); } catch (e) { setError(e instanceof Error ? e.message : 'Could not sign in.'); } finally { setBusy(false); }
+    try { setAddress(await signInWithWallet()); } catch (e) { setError(e instanceof Error ? e.message : 'Couldn’t sign in.'); } finally { setBusy(false); }
   };
 
   const submit = (e: FormEvent) => {
@@ -131,7 +131,7 @@ function ProfileStep({ profile, prefill, onDone }: { profile: Profile | null; pr
       <div className="tour-copy">
         <p className="eyebrow">04 · Your profile</p>
         <h2>Make it <em>yours</em>.</h2>
-        <p>Save a name, your signed-in wallets and a default window, so Koku opens straight to them next time. It stays in this browser: no password, no email.</p>
+        <p>Save your name, wallets and a default period so Koku is ready next time. It’s stored only in this browser, with no password or email.</p>
       </div>
       <label className="field">
         <span>What should we call you?</span>
@@ -144,12 +144,12 @@ function ProfileStep({ profile, prefill, onDone }: { profile: Profile | null; pr
           : <p className="field-hint">Sign in with your wallet to save it. One free signature, no transaction.</p>}
       </div>
       <div className="field-actions">
-        <button type="button" className="link-btn tight" onClick={phantom} disabled={busy}><PhantomGlyph /> {busy ? 'Check your wallet…' : address && address !== DEMO_ADDRESS ? 'Sign in with another' : 'Sign in with your wallet'}</button>
+        <button type="button" className="link-btn tight" onClick={phantom} disabled={busy}><PhantomGlyph /> {busy ? 'Confirm in your wallet…' : address && address !== DEMO_ADDRESS ? 'Sign in with another' : 'Sign in with your wallet'}</button>
         <button type="button" className="link-btn tight" onClick={() => { setAddress(DEMO_ADDRESS); setError(null); }}>Use the demo wallet</button>
       </div>
       <div className="field">
-        <span>Default window</span>
-        <div className="seg" role="radiogroup" aria-label="Default window">
+        <span>Default period</span>
+        <div className="seg" role="radiogroup" aria-label="Default period">
           {WINDOWS.map((w) => (
             <button type="button" key={w.days} role="radio" aria-checked={days === w.days} className={days === w.days ? 'on' : ''} onClick={() => setDays(w.days)}>{w.label}</button>
           ))}
@@ -157,7 +157,7 @@ function ProfileStep({ profile, prefill, onDone }: { profile: Profile | null; pr
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="profile-submit">
-        <button className="btn btn-primary" type="submit">{address.trim() ? 'Create profile and open' : 'Create profile'}</button>
+        <button className="btn btn-primary" type="submit">{address.trim() ? 'Create profile and open wallet' : 'Create profile'}</button>
       </div>
     </form>
   );
@@ -169,7 +169,7 @@ function AllSet({ profile, onOpen, onClose }: { profile: Profile; onOpen: (a: st
       <div className="tour-copy">
         <p className="eyebrow">04 · Your profile</p>
         <h2>You’re all set, <em>{profile.name}</em>.</h2>
-        <p>{profile.wallets.length ? 'Pick a saved wallet to open, or close this and paste any address.' : 'Paste any address on the home page, then save it to your profile from the top bar.'}</p>
+        <p>{profile.wallets.length ? 'Pick a saved wallet to open, or close this and sign in with another.' : 'Sign in with your wallet on the home page and it’s saved to your profile.'}</p>
       </div>
       <div className="wallet-chips">
         {profile.wallets.map((w) => (
@@ -220,7 +220,7 @@ function RankVisual() {
       <div className="tv-head"><span>Top 50 traders on COIN A</span><b>#12</b></div>
       <div className="tv-track"><i style={{ left: '24%' }} /></div>
       <div className="tv-scale"><span>#1</span><span>#25</span><span>#50</span></div>
-      <p>You paid less than <b>38</b> of the top 50 and kept <b className="up">+$4.2K</b>.</p>
+      <p>You paid less than <b>38</b> of the top 50 and made <b className="up">+$4.2K</b>.</p>
     </div>
   );
 }

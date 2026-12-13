@@ -48,14 +48,14 @@ export default function PaperHands({ regret, summary, holdings }: Props) {
   if (regret.loading) {
     return (
       <section className="card paper">
-        <div className="loading inline"><span className="ruler"><i /><i /><i /><i /><i /></span><span>Reading six months of swaps…</span></div>
+        <div className="loading inline"><span className="ruler"><i /><i /><i /><i /><i /></span><span>Loading six months of trades…</span></div>
       </section>
     );
   }
   if (regret.error) {
     return (
       <section className="card paper">
-        <p className="muted">Couldn’t read this wallet’s trades right now. {regret.error}</p>
+        <p className="muted">Couldn’t load this wallet’s trades right now. {regret.error}</p>
       </section>
     );
   }
@@ -64,7 +64,7 @@ export default function PaperHands({ regret, summary, holdings }: Props) {
   if (summary.verdicts.length === 0 && ladders.length === 0) {
     return (
       <section className="card paper">
-        <p className="muted">No swaps on Solana in the last {Math.round(regret.data.windowDays / 30)} months. Nothing to review yet.</p>
+        <p className="muted">No trades in the last {Math.round(regret.data.windowDays / 30)} months, so there’s nothing to review yet.</p>
       </section>
     );
   }
@@ -81,7 +81,7 @@ export default function PaperHands({ regret, summary, holdings }: Props) {
       <div className="paper-hero">
         <div>
           <p className="eyebrow">
-            Last {months} months · {regret.data.tradeCount.toLocaleString('en-US')} swaps{regret.data.partial ? ' sampled' : ''}
+            Last {months} months · {regret.data.tradeCount.toLocaleString('en-US')} trades{regret.data.partial ? ' sampled' : ''}
           </p>
           <h2 className="display paper-line">
             {net >= 0
@@ -90,27 +90,27 @@ export default function PaperHands({ regret, summary, holdings }: Props) {
           </h2>
           <p className="verdict-sub">
             {summary.earlyCount} sold too early, {summary.goodCount} timed well{summary.noPriceCount ? `, ${summary.noPriceCount} with no price today` : ''}.
-            {summary.topMissedUsd > 0 && <> Selling each at its later top would have added <b>{usd(summary.topMissedUsd, { compact: true })}</b>.</>}
+            {summary.topMissedUsd > 0 && <> Selling each at its later peak would have added <b>{usd(summary.topMissedUsd, { compact: true })}</b>.</>}
           </p>
         </div>
-        <div className="paper-score" title="Share of what you sold that is worth less today than you sold it for, by value">
+        <div className="paper-score" title="Share of your sales, by value, that would be worth more today">
           <ScoreRing summary={summary} />
         </div>
       </div>
 
       {thin && (
         <p className="sample-note">
-          This wallet swaps thousands of times a month, more than Coingecko’s trade feed returns in one read. These figures come from its
-          latest {regret.data.tradeCount.toLocaleString('en-US')} swaps, which span about {coverage} of the {months} months, so treat them as a sample.
-          Same-day buy-and-sell round trips are netted out.
+          This wallet trades thousands of times a month, more than Coingecko returns at once. These figures use its
+          latest {regret.data.tradeCount.toLocaleString('en-US')} trades, covering about {coverage} of the last {months} months, so treat them as a sample.
+          Same-day round trips are netted out.
         </p>
       )}
 
       {summary.verdicts.length > 0 && (
         <div className="sales">
-          <p className="sales-hint">Tap a coin to see its price with your buys and sells.</p>
+          <p className="sales-hint">Tap a coin to see its price chart with your trades.</p>
           <div className="sale head">
-            <span>Coin</span><span>Price since</span><span>Sold for</span><span>Worth today</span><span>At the top</span><span />
+            <span>Coin</span><span>Price since</span><span>Sold for</span><span>Worth today</span><span>At peak</span><span />
           </div>
           {summary.verdicts.slice(0, SALE_ROWS).map((v) => {
             const tok = byMint.get(v.mint)!;
@@ -135,8 +135,8 @@ export default function PaperHands({ regret, summary, holdings }: Props) {
                     <p className="sale-summary">
                       {unpriced
                         ? <>You sold {v.symbol} at an average of <b>{price(avgSell)}</b>. Coingecko has no recent price for it, so it isn’t in the totals.</>
-                        : <>You sold {v.symbol} at an average of <b>{price(avgSell)}</b>. Its last daily close was <b>{price(tok.priceNow)}</b>,
-                          so holding would be worth <b className={early ? 'down' : 'up'}>{usd(Math.abs(v.holdDeltaUsd ?? 0), { compact: true })}</b> {early ? 'more' : 'less'} than you got.</>}
+                        : <>You sold {v.symbol} at an average of <b>{price(avgSell)}</b>. Its latest daily close is <b>{price(tok.priceNow)}</b>,
+                          so holding it would be worth <b className={early ? 'down' : 'up'}>{usd(Math.abs(v.holdDeltaUsd ?? 0), { compact: true })}</b> {early ? 'more' : 'less'} than you got.</>}
                     </p>
                     <CoinChart tok={tok} />
                   </div>
@@ -151,10 +151,10 @@ export default function PaperHands({ regret, summary, holdings }: Props) {
         <div className="ladder">
           <div className="ladder-head">
             <div>
-              <h3>What if you’d laddered out?</h3>
-              <p className="muted">For your {ladders.length} biggest buys: sell a quarter at each multiple of your average entry, hold the last quarter. Compared with what you did with the same tokens.</p>
+              <h3>What if you’d sold in stages?</h3>
+              <p className="muted">Sell a quarter at each multiple of your average entry price and keep the last quarter, compared with what you actually did. Shown for the {ladders.length} coins where it mattered most.</p>
             </div>
-            <div className="pills" role="tablist" aria-label="Exit ladder">
+            <div className="pills" role="tablist" aria-label="Exit plan">
               {LADDERS.map((l) => (
                 <button key={l.id} role="tab" aria-selected={l.id === ladderId} className={l.id === ladderId ? 'on' : ''} onClick={() => setLadderId(l.id)}>
                   {l.label}
@@ -163,7 +163,7 @@ export default function PaperHands({ regret, summary, holdings }: Props) {
             </div>
           </div>
           <p className="ladder-total">
-            Across these {ladders.length} coins, this ladder would have left you <b className={ladderTotal >= 0 ? 'up' : 'down'}>{usd(Math.abs(ladderTotal), { compact: true })}</b> {ladderTotal >= 0 ? 'better off' : 'worse off'} than what you actually did.
+            Across these {ladders.length} coins, this plan would have left you <b className={ladderTotal >= 0 ? 'up' : 'down'}>{usd(Math.abs(ladderTotal), { compact: true })}</b> {ladderTotal >= 0 ? 'better off' : 'worse off'} than your actual trades.
           </p>
           <div className="rungs">
             {ladders.map((l) => (
@@ -180,8 +180,8 @@ export default function PaperHands({ regret, summary, holdings }: Props) {
         </div>
       )}
       <p className="footnote">
-        Worth today uses each coin’s last daily close. At the top uses the highest daily price from the day after each sale.
-        {regret.data.partial && !thin && ' Busy wallet: this covers the most recent swaps in each half-month, not every one.'}
+        Worth today uses each coin’s latest daily close. At peak uses the highest daily price after each sale.
+        {regret.data.partial && !thin && ' This wallet trades often, so this covers its latest trades in each half-month, not all of them.'}
       </p>
     </section>
   );

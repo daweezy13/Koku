@@ -38,13 +38,13 @@ export default function Landing({ onOpen, onDemo, onSignIn, busy, onTour, profil
             Is your portfolio <em>actually</em> beating the market?
           </h1>
           <p className="lede">
-            Koku replays what you hold today against gold, Bitcoin and the S&amp;P 500, reviews every exit you made,
-            and ranks you against each coin’s best traders. Sign in with your wallet, or try the demo first.
+            Koku measures your portfolio against gold, Bitcoin and the S&amp;P 500, reviews every coin you sold,
+            and ranks you against each coin’s top traders. Sign in with your wallet, or try the demo first.
           </p>
 
           <div className="hero-actions">
             <button className="btn btn-primary lg" onClick={onSignIn} disabled={busy}>
-              <PhantomGlyph /> {busy ? 'Check your wallet…' : 'Sign in with your wallet'}
+              <PhantomGlyph /> {busy ? 'Confirm in your wallet…' : 'Sign in with your wallet'}
             </button>
             {DEMO && <button className="btn btn-ghost lg" onClick={onDemo}>Try the demo wallet</button>}
           </div>
@@ -63,8 +63,8 @@ export default function Landing({ onOpen, onDemo, onSignIn, busy, onTour, profil
         <p className="eyebrow">How it works</p>
         <ol className="steps">
           <li><span>01</span><b>Sign in with your wallet</b><p>One free signature proves the wallet is yours. No transaction, no email, no password.</p></li>
-          <li><span>02</span><b>Koku replays it</b><p>Your holdings, swaps and PnL come from Coingecko, priced day by day against three benchmarks.</p></li>
-          <li><span>03</span><b>Explore five views</b><p>Start at the overview, then follow the guide through each tab. Keys 1 to 5 jump between them.</p></li>
+          <li><span>02</span><b>Koku analyzes it</b><p>Koku pulls your holdings, trades and PnL from Coingecko and compares your portfolio with three benchmarks.</p></li>
+          <li><span>03</span><b>Explore five views</b><p>Start with the overview, then work through each tab. Press 1 to 5 to switch between them.</p></li>
         </ol>
       </section>
 
@@ -91,9 +91,9 @@ export default function Landing({ onOpen, onDemo, onSignIn, busy, onTour, profil
 }
 
 const FEATURES = [
-  { title: 'Overview', text: 'Portfolio value, a plain-English verdict, and a scorecard you can post on X.' },
-  { title: 'Benchmarks', text: 'What $100 became next to PAXG gold, Bitcoin and SPYx, with volatility, drawdown and Sharpe side by side.' },
-  { title: 'Exits', text: 'Every coin you sold in six months, priced today and at its later high, plus exit-ladder what-ifs.' },
+  { title: 'Overview', text: 'Your portfolio value, a clear verdict on performance, and a scorecard to post on X.' },
+  { title: 'Holdings', text: 'Everything you hold, plus realized and unrealized PnL from Coingecko.' },
+  { title: 'Benchmarks', text: '$100 in your portfolio against gold, Bitcoin and the S&P 500, with volatility, drawdown and Sharpe side by side.' },
+  { title: 'Exits', text: 'Every coin you sold in the last six months, valued today and at its later peak, plus how an exit plan would have done.' },
   { title: 'Leaderboard', text: 'Your realized profit and entry price ranked against each coin’s 50 most profitable traders.' },
-  { title: 'Holdings', text: 'What you hold now and Coingecko’s read of realized and unrealized PnL.' },
 ];

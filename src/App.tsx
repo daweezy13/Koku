@@ -37,7 +37,7 @@ export default function App() {
   const [profile, setProfile] = useProfile();
   const [tour, setTour] = useState<{ step: number; prefill: string | null } | null>(null);
   const [editing, setEditing] = useState(false);
-  const [notice, setNotice] = useState<string | null>(initial.blocked ? 'Sign in with that wallet to open it. Koku only opens wallets you’ve proved are yours.' : null);
+  const [notice, setNotice] = useState<string | null>(initial.blocked ? 'Sign in with that wallet to open it. Koku only opens wallets you’ve verified you own.' : null);
   const verified = useVerified();
   // First visit: a small invite to the tour, never a pop-up over the page.
   const [invite, setInvite] = useState(false);
@@ -94,7 +94,7 @@ export default function App() {
           {address && <WalletPill address={address} label={saved?.label} />}
           {address && isDemo && (
             <button className="btn btn-primary sm" onClick={() => void signIn.run()} disabled={signIn.busy}>
-              <PhantomGlyph /> {signIn.busy ? 'Check your wallet…' : 'Sign in with yours'}
+              <PhantomGlyph /> {signIn.busy ? 'Confirm in your wallet…' : 'Sign in with yours'}
             </button>
           )}
           {address && <button className="btn btn-quiet sm" onClick={reset}>Change wallet</button>}
@@ -120,7 +120,7 @@ export default function App() {
       )}
       {invite && !address && !toast && (
         <aside className="invite" role="status">
-          <div className="invite-copy"><b>New to Koku?</b><span>Four quick screens on what it shows and how signing in works.</span></div>
+          <div className="invite-copy"><b>New to Koku?</b><span>Four quick screens on what Koku shows and how to get started.</span></div>
           <button className="btn btn-primary sm" onClick={() => startTour(0)}>Take the tour</button>
           <button className="icon-btn" onClick={() => { setInvite(false); markTourSeen(); }} aria-label="Dismiss">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
@@ -135,8 +135,8 @@ export default function App() {
           Data by Coingecko API
         </a>
         <p>
-          Holdings, trades and PnL come from Coingecko’s onchain wallet data on Solana. The benchmark race replays today’s
-          holdings against daily closing prices, so trades inside the window don’t move the line. Not financial advice.
+          Holdings, trades and PnL come from Coingecko’s onchain data for Solana. The benchmark race uses today’s holdings
+          and daily closing prices, so trades made during the period don’t affect it. Not financial advice.
         </p>
       </footer>
     </div>

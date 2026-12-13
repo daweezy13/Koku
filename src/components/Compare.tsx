@@ -32,7 +32,7 @@ export default function Compare({ analysis, windowLong, own, entries, lines, sta
       return {
         key: e.address,
         label: e.label,
-        sub: st?.loading ? 'Loading…' : st?.error ? 'Couldn’t read this wallet' : line && !line.stats ? 'No price history for this window' : shortAddress(e.address),
+        sub: st?.loading ? 'Loading…' : st?.error ? 'Couldn’t load this wallet' : line && !line.stats ? 'No price history for this period' : shortAddress(e.address),
         color: line?.color ?? 'var(--text-3)',
         ret: line?.stats?.totalReturnPct ?? null,
       };
@@ -88,7 +88,7 @@ export default function Compare({ analysis, windowLong, own, entries, lines, sta
           <input
             value={address}
             onChange={(e) => { setAddress(e.target.value); setError(null); }}
-            placeholder="Paste a friend’s or a public Solana wallet"
+            placeholder="Paste any Solana wallet address"
             spellCheck={false}
             autoComplete="off"
             aria-label="Wallet to compare"
@@ -104,13 +104,13 @@ export default function Compare({ analysis, windowLong, own, entries, lines, sta
           <button className="btn btn-ghost sm" type="submit">Add to race</button>
         </form>
       ) : (
-        <p className="footnote">That’s {MAX_COMPARE} wallets. Remove one to add another.</p>
+        <p className="footnote">You can compare up to {MAX_COMPARE} wallets. Remove one to add another.</p>
       )}
       {error && <p className="form-error" role="alert">{error}</p>}
 
       <p className="footnote">
-        Each wallet is replayed like yours: what it holds today, held for the whole window. So this shows whose portfolio did better, not who traded better. Wallets you add stay in this browser.
-        {thin.length > 0 && <> For {thin.map((l) => l.label).join(', ')}, only part of the value has price history for the whole window.</>}
+        Each wallet is measured like yours, using what it holds today for the whole period. This shows whose portfolio did better, not who traded better. Wallets you add are saved in this browser.
+        {thin.length > 0 && <> For {thin.map((l) => l.label).join(', ')}, only part of the portfolio has price history for the whole period.</>}
       </p>
     </section>
   );

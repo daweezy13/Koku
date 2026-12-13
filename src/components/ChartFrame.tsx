@@ -95,7 +95,7 @@ export default function ChartFrame({ title, file, className = '', mark = false, 
     }
   };
 
-  const label = { idle: 'Share', working: 'Making image…', copied: 'Copied', saved: 'Saved', shared: 'Shared', failed: 'Try again' }[status];
+  const label = { idle: 'Share', working: 'Creating image…', copied: 'Copied', saved: 'Saved', shared: 'Shared', failed: 'Try again' }[status];
 
   return (
     <div className={`chart-frame ${className}`} ref={ref}>

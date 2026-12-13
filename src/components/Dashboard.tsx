@@ -20,9 +20,9 @@ const NONE: never[] = [];
 export const TABS = [
   { id: 'overview', label: 'Overview', title: 'Overview', blurb: 'Where your portfolio stands today, and where to look next.' },
   { id: 'holdings', label: 'Holdings', title: 'Holdings and PnL', blurb: 'What you hold today, and what your trades have made or lost.' },
-  { id: 'benchmarks', label: 'Benchmarks', title: 'The benchmark race', blurb: 'What $100 in your portfolio became next to $100 in gold, Bitcoin and the S&P 500, and the risk each one took.' },
-  { id: 'exits', label: 'Exits', title: 'Exit review', blurb: 'Every coin you sold in the last 6 months, priced today and at its later high, and what a set exit plan would have done.' },
-  { id: 'leaderboard', label: 'Leaderboard', title: 'You vs the top traders', blurb: 'Your rank against the 50 most profitable wallets on your biggest coins.' },
+  { id: 'benchmarks', label: 'Benchmarks', title: 'The benchmark race', blurb: 'How $100 in your portfolio did against $100 in gold, Bitcoin and the S&P 500, and the risk each one took.' },
+  { id: 'exits', label: 'Exits', title: 'Exit review', blurb: 'Every coin you sold in the last 6 months, valued today and at its later peak, plus how an exit plan would have done.' },
+  { id: 'leaderboard', label: 'Leaderboard', title: 'You vs the top traders', blurb: 'How you rank against the 50 most profitable wallets on your biggest coins.' },
 ] as const;
 export type TabId = (typeof TABS)[number]['id'];
 
@@ -104,17 +104,17 @@ export default function Dashboard({ address, days, onDays, tab, onTab, state }: 
         {tab === 'benchmarks' && (analysis ? (
           <div className="stack">
             <div className="window-bar">
-              <p>Pick a window. It sets the race and everything below it.</p>
+              <p>Choose a period. It applies to the race and everything below.</p>
               {picker}
             </div>
             <section className={`card ${historyLoading ? 'is-refreshing' : ''}`}>
-              <CardHead title="The race" note={`$100 in each at the start of ${win.long}, holding today’s quantities the whole time.`} />
-              <RaceChart rows={analysis.chart} extra={raceExtra} title={`Your portfolio vs gold, Bitcoin and the S&P 500 · ${win.long}`} />
+              <CardHead title="The race" note={`$100 in each at the start of ${win.long}, based on what you hold today.`} />
+              <RaceChart rows={analysis.chart} extra={raceExtra} title={`Your portfolio vs gold, Bitcoin and the S&P 500 over ${win.long}`} />
               <MissingNote analysis={analysis} />
               {analysis.coveragePct < 99.5 && (
                 <p className="footnote">
-                  {pct(analysis.coveragePct, 0, false)} of your value has price history for the whole window.
-                  {analysis.excluded.length > 0 && <> Not in the line: {analysis.excluded.slice(0, 6).join(', ')}{analysis.excluded.length > 6 ? ` and ${analysis.excluded.length - 6} more` : ''}.</>}
+                  {pct(analysis.coveragePct, 0, false)} of your portfolio has price history for the whole period.
+                  {analysis.excluded.length > 0 && <> Not included: {analysis.excluded.slice(0, 6).join(', ')}{analysis.excluded.length > 6 ? ` and ${analysis.excluded.length - 6} more` : ''}.</>}
                 </p>
               )}
             </section>
@@ -134,8 +134,8 @@ export default function Dashboard({ address, days, onDays, tab, onTab, state }: 
             </div>
           </div>
         ) : holdings.length === 0
-          ? <Empty>This wallet holds no priced tokens right now, so there’s nothing to race.</Empty>
-          : <Loading label="Lining up the price history" inline />)}
+          ? <Empty>This wallet holds no priced tokens right now, so there’s nothing to compare.</Empty>
+          : <Loading label="Loading price history" inline />)}
 
         {tab === 'exits' && <PaperHands regret={regret} summary={summary} holdings={portfolio.holdings} />}
 
@@ -254,7 +254,7 @@ function Arrow({ back }: { back?: boolean }) {
 
 function WindowPicker({ days, onDays }: { days: WindowDays; onDays: (d: WindowDays) => void }) {
   return (
-    <div className="pills" role="radiogroup" aria-label="Time window">
+    <div className="pills" role="radiogroup" aria-label="Time period">
       {WINDOWS.map((w) => (
         <button key={w.days} role="radio" aria-checked={w.days === days} className={w.days === days ? 'on' : ''} onClick={() => onDays(w.days)}>
           {w.label}
@@ -311,11 +311,11 @@ function Overview({ address, state, windowLong, days, picker, summary, regretLoa
             <p className="day-change"><span className={tone(dayDelta)}>{dayDelta >= 0 ? '+' : '−'}{usd(Math.abs(dayDelta))} ({pct(dayPct)})</span> in the last 24 hours</p>
           )}
           {holdings.length === 0
-            ? <p className="verdict-sub">This wallet holds no priced tokens on Solana worth over $1 right now. Its trading history is still in Exits and Leaderboard.</p>
+            ? <p className="verdict-sub">This wallet has no priced tokens worth over $1 right now. You can still review its trades in Exits and Leaderboard.</p>
             : (
               <>
                 <div className="verdict-bar"><span className="eyebrow">Performance</span>{picker}</div>
-                {analysis ? <Verdict analysis={analysis} windowLong={windowLong} /> : <Loading label="Lining up the price history" inline />}
+                {analysis ? <Verdict analysis={analysis} windowLong={windowLong} /> : <Loading label="Loading price history" inline />}
               </>
             )}
           {analysis && <ShareButton analysis={analysis} days={days} windowLong={windowLong} summary={summary} />}
@@ -332,7 +332,7 @@ function Overview({ address, state, windowLong, days, picker, summary, regretLoa
       <section className="explore">
         <div className="explore-head">
           <h2>Explore your portfolio</h2>
-          <p>Four views, one tap each. Press 1 to 5 to jump between them.</p>
+          <p>Four more views, one tap away. Press 1 to 5 to switch tabs.</p>
         </div>
         <div className="explore-grid">
           <Guide
@@ -341,7 +341,7 @@ function Overview({ address, state, windowLong, days, picker, summary, regretLoa
             onClick={() => onTab('holdings')}
             stat={`${holdings.length} token${holdings.length === 1 ? '' : 's'}`}
             tone="flat"
-            text={concentration.topSymbol ? `${concentration.topSymbol} is ${pct(concentration.topSharePct, 0, false)} of the portfolio. Realized and unrealized PnL too.` : 'Every token you hold, and what your trades made.'}
+            text={concentration.topSymbol ? `${concentration.topSymbol} is ${pct(concentration.topSharePct, 0, false)} of your portfolio. Plus realized and unrealized PnL.` : 'Every token you hold, and how your trades have done.'}
           />
           <Guide
             n={3}
@@ -349,15 +349,15 @@ function Overview({ address, state, windowLong, days, picker, summary, regretLoa
             onClick={() => onTab('benchmarks')}
             stat={analysis ? (counted ? `Beat ${won} of ${counted}` : 'No benchmark data') : holdings.length ? 'Loading…' : 'Nothing held'}
             tone={analysis && counted ? (won * 2 > counted ? 'up' : won === 0 ? 'down' : 'flat') : 'flat'}
-            text="The race chart, risk side by side, and which holdings drove the result."
+            text="The race chart, a risk comparison, and which holdings drove your return."
           />
           <Guide
             n={4}
             title="Exits"
             onClick={() => onTab('exits')}
-            stat={net !== null ? (net > 0 ? `${usd(net, { compact: true })} left on the table` : `${usd(-net, { compact: true })} saved by selling`) : regretLoading ? 'Reading swaps…' : 'No recent sells'}
+            stat={net !== null ? (net > 0 ? `${usd(net, { compact: true })} left on the table` : `${usd(-net, { compact: true })} saved by selling`) : regretLoading ? 'Loading trades…' : 'No recent sales'}
             tone={net === null ? 'flat' : net > 0 ? 'down' : 'up'}
-            text={summary && summary.verdicts.length ? `${paperScore(summary)}% of what you sold is worth more today. See what an exit plan would have done.` : 'What each coin you sold is worth now, and what an exit plan would have done.'}
+            text={summary && summary.verdicts.length ? `${paperScore(summary)}% of what you sold is worth more today. See what an exit plan would have done.` : 'What each coin you sold is worth now, and how an exit plan would have done.'}
           />
           <Guide
             n={5}
@@ -365,7 +365,7 @@ function Overview({ address, state, windowLong, days, picker, summary, regretLoa
             onClick={() => onTab('leaderboard')}
             stat={bestRank ? `#${bestRank.profitRank} on ${bestRank.symbol}` : rivals.loading ? 'Loading ranks…' : rivals.ranks.length ? 'Outside the top 50' : 'No ranked coins'}
             tone={bestRank ? 'up' : 'flat'}
-            text="Your profit and entry price against each coin’s 50 best traders."
+            text="Your profit and entry price against the top 50 traders on each coin."
           />
         </div>
       </section>
@@ -424,27 +424,27 @@ function MissingNote({ analysis }: { analysis: Analysis }) {
 function Verdict({ analysis, windowLong }: { analysis: Analysis; windowLong: string }) {
   const you = analysis.you;
   const shown = useCountUp(you ? Math.abs(you.totalReturnPct) : null);
-  if (!you) return <p className="verdict-sub">Not enough price history in this window to compare. Try a shorter one.</p>;
+  if (!you) return <p className="verdict-sub">Not enough price history for this period. Try a shorter one.</p>;
   const beat = analysis.benchmarks.filter((b) => b.edgePts !== null && b.edgePts > 0).map((b) => b.label);
   const lost = analysis.benchmarks.filter((b) => b.edgePts !== null && b.edgePts <= 0).map((b) => b.label);
   const list = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 
   let line: string;
   if (beat.length + lost.length === 0) line = 'Benchmark prices didn’t load, so there’s nothing to compare yet.';
-  else if (lost.length === 0) line = `That beat ${list(beat)}.`;
-  else if (beat.length === 0) line = lost.length === 1 ? `${lost[0]} did better over the same stretch.` : `${list(lost)} all did better over the same stretch.`;
-  else line = `That beat ${list(beat)}, and trailed ${list(lost)}.`;
+  else if (lost.length === 0) line = `You beat ${list(beat)}.`;
+  else if (beat.length === 0) line = lost.length === 1 ? `${lost[0]} did better over the same period.` : `${list(lost)} all did better over the same period.`;
+  else line = `You beat ${list(beat)}, but trailed ${list(lost)}.`;
 
   return (
     <div className="verdict">
       <h1 className="display">
-        Over {windowLong}, what you hold today {you.totalReturnPct >= 0 ? 'gained' : 'lost'}{' '}
+        Over {windowLong}, your portfolio has {you.totalReturnPct >= 0 ? 'gained' : 'lost'}{' '}
         <span className={tone(you.totalReturnPct)}>{pct(shown ?? 0, 1, false)}</span>
       </h1>
       <p className="verdict-sub">{line}</p>
       <p className="footnote">
-        Today’s holdings held at today’s quantities for the whole window, so trades inside it don’t count.
-        {analysis.coveragePct < 99.5 && ` ${pct(analysis.coveragePct, 0, false)} of your value has price history for the whole window.`}
+        Assumes you held today’s portfolio for the whole period, so trades within it aren’t counted.
+        {analysis.coveragePct < 99.5 && ` ${pct(analysis.coveragePct, 0, false)} of your portfolio has price history for the whole period.`}
       </p>
       <MissingNote analysis={analysis} />
     </div>
@@ -463,12 +463,12 @@ function ShareButton({ analysis, days, windowLong, summary }: { analysis: Analys
   const beat = analysis.benchmarks.filter((b) => b.edgePts !== null && b.edgePts > 0).map((b) => b.label);
   const counted = analysis.benchmarks.filter((b) => b.edgePts !== null).length;
   const list = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
-  const vs = counted === 0 ? '' : beat.length === 0 ? ` That trailed all ${counted} benchmarks.` : ` That beat ${list(beat)}${beat.length < counted ? ` (${beat.length} of ${counted})` : ''}.`;
+  const vs = counted === 0 ? '' : beat.length === 0 ? ` It trailed all ${counted} benchmarks.` : ` It beat ${list(beat)}${beat.length < counted ? ` (${beat.length} of ${counted})` : ''}.`;
   const lines = [
-    `Over ${windowLong}, what's in my Solana wallet today ${analysis.you.totalReturnPct >= 0 ? 'gained' : 'lost'} ${pct(Math.abs(analysis.you.totalReturnPct), 1, false)}.${vs}`,
+    `Over ${windowLong}, my Solana portfolio ${analysis.you.totalReturnPct >= 0 ? 'gained' : 'lost'} ${pct(Math.abs(analysis.you.totalReturnPct), 1, false)}.${vs}`,
   ];
-  if (paperCost !== null && paperCost > 0) lines.push(`Paper hands tax: ${usd(paperCost, { compact: true })}.`);
-  lines.push('Measure yours on Koku.');
+  if (paperCost !== null && paperCost > 0) lines.push(`Cost of selling early: ${usd(paperCost, { compact: true })}.`);
+  lines.push('See how yours compares on Koku.');
   const href = `https://x.com/intent/post?text=${encodeURIComponent(lines.join(' '))}&url=${encodeURIComponent(cardUrl)}`;
   return (
     <div className="share-row">
@@ -499,7 +499,7 @@ function ScoreCard({ b, you, delay }: { b: BenchmarkResult; you: number | null; 
         {b.edgePts !== null && <span className={`badge ${won ? 'win' : 'loss'}`}>{won ? 'Ahead' : 'Behind'}</span>}
       </div>
       <div className={`score-edge ${tone(b.edgePts)}`}>{edge === null ? '–' : pct(edge, 1).replace('%', '')}<small> pts</small></div>
-      {b.missing && <p className="score-missing">{b.missing === 'short' ? `${b.label} prices don’t go back far enough for this window.` : `${b.label} prices didn’t load. Try again shortly.`}</p>}
+      {b.missing && <p className="score-missing">{b.missing === 'short' ? `${b.label} prices don’t go back far enough for this period.` : `${b.label} prices didn’t load. Try again shortly.`}</p>}
       <div className="score-meta">
         <span>{b.label} {pct(b.stats?.totalReturnPct)}</span>
         <span>You {pct(you)}</span>
@@ -509,9 +509,9 @@ function ScoreCard({ b, you, delay }: { b: BenchmarkResult; you: number | null; 
           k="Beta"
           v={b.rel.beta === null ? '–' : b.rel.beta.toFixed(2)}
           faint={b.rel.correlation !== null && Math.abs(b.rel.correlation) < 0.5}
-          hint={`A rough guide to how much you moved per 1% move in ${b.label}, from daily moves in this window. With correlation under 0.5 it says little.`}
+          hint={`Roughly how much your portfolio moved for each 1% move in ${b.label}, based on daily moves. Not meaningful when correlation is under 0.5.`}
         />
-        <Stat k="Correlation" v={b.rel.correlation === null ? '–' : b.rel.correlation.toFixed(2)} hint="1 means you move in lockstep, 0 means unrelated." />
+        <Stat k="Correlation" v={b.rel.correlation === null ? '–' : b.rel.correlation.toFixed(2)} hint="1 means you move in lockstep, 0 means no relationship." />
       </div>
       <p className="score-via">via {b.via}</p>
     </div>
@@ -533,17 +533,17 @@ type SeriesKey = 'totalReturnPct' | 'annualizedVolPct' | 'maxDrawdownPct' | 'sha
 
 function RiskPanel({ analysis, concentration }: { analysis: Analysis; concentration: State['concentration'] }) {
   const rows: { label: string; you: SeriesKey; hint: string; fmt: (n: number | null | undefined) => string; better: 'high' | 'low' }[] = [
-    { label: 'Return', you: 'totalReturnPct', hint: 'Start to end of the window.', fmt: (n) => pct(n), better: 'high' },
-    { label: 'Volatility', you: 'annualizedVolPct', hint: 'How bumpy the ride was, per year.', fmt: (n) => pct(n, 0, false), better: 'low' },
-    { label: 'Worst drop', you: 'maxDrawdownPct', hint: 'Biggest fall from a high, recovered or not.', fmt: (n) => pct(n), better: 'high' },
-    { label: 'Sharpe', you: 'sharpe', hint: 'Return per unit of bumpiness, per year, taking cash as earning 0%. Rough on short windows.', fmt: (n) => (n === null || n === undefined ? '–' : n.toFixed(2)), better: 'high' },
-    { label: 'Worst day', you: 'worstDayPct', hint: 'The single worst day in the window.', fmt: (n) => pct(n), better: 'high' },
+    { label: 'Return', you: 'totalReturnPct', hint: 'Change from the start to the end of the period.', fmt: (n) => pct(n), better: 'high' },
+    { label: 'Volatility', you: 'annualizedVolPct', hint: 'How much it swung, annualized.', fmt: (n) => pct(n, 0, false), better: 'low' },
+    { label: 'Worst drop', you: 'maxDrawdownPct', hint: 'Largest drop from a peak, whether or not it recovered.', fmt: (n) => pct(n), better: 'high' },
+    { label: 'Sharpe', you: 'sharpe', hint: 'Return per unit of volatility, annualized, assuming cash earns 0%. Less reliable over short periods.', fmt: (n) => (n === null || n === undefined ? '–' : n.toFixed(2)), better: 'high' },
+    { label: 'Worst day', you: 'worstDayPct', hint: 'The worst single day in the period.', fmt: (n) => pct(n), better: 'high' },
   ];
   const cols = [{ label: 'You', color: YOU_COLOR, stats: analysis.you }, ...analysis.benchmarks.map((b) => ({ label: b.label, color: b.color, stats: b.stats }))];
 
   return (
     <section className="card">
-      <CardHead title="Risk, side by side" note="Hover a row for what it means. The best in each row is marked." />
+      <CardHead title="Risk, side by side" note="Hover a row to see what it means. The best in each row is highlighted." />
       <div className="risk-table" role="table">
         <div className="risk-row head" role="row">
           <span role="columnheader" />
@@ -562,9 +562,9 @@ function RiskPanel({ analysis, concentration }: { analysis: Analysis; concentrat
         })}
       </div>
       <div className="conc">
-        <Stat k="Largest holding" v={concentration.topSymbol ? `${concentration.topSymbol} ${pct(concentration.topSharePct, 0, false)}` : '–'} hint="Share of your value in your largest position." />
-        <Stat k="Effective holdings" v={concentration.effectiveHoldings.toFixed(1)} hint="How many equal-sized positions your mix behaves like. Higher is more spread out." />
-        <Stat k="In stablecoins" v={pct(concentration.stableSharePct, 0, false)} hint="Value parked in dollar-pegged tokens." />
+        <Stat k="Largest holding" v={concentration.topSymbol ? `${concentration.topSymbol} ${pct(concentration.topSharePct, 0, false)}` : '–'} hint="Share of your portfolio in your largest position." />
+        <Stat k="Effective holdings" v={concentration.effectiveHoldings.toFixed(1)} hint="How many equal-sized positions your portfolio acts like. Higher means more diversified." />
+        <Stat k="In stablecoins" v={pct(concentration.stableSharePct, 0, false)} hint="Share of your portfolio held in dollar-pegged tokens." />
       </div>
     </section>
   );
@@ -576,8 +576,8 @@ function Movers({ analysis, windowLong }: { analysis: Analysis; windowLong: stri
   const maxAbs = Math.max(1, ...top.map((m) => Math.abs(m.contributionUsd)));
   return (
     <section className="card">
-      <CardHead title="What drove the return" note={`Dollars each holding added or cost over ${windowLong}, at today’s size.`} />
-      {top.length === 0 ? <p className="muted">No holdings with a full price history in this window.</p> : (
+      <CardHead title="What drove the return" note={`How much each holding added or lost over ${windowLong}, at today’s quantities.`} />
+      {top.length === 0 ? <p className="muted">No holdings have full price history for this period.</p> : (
         <ul className="movers">
           {top.map((m, i) => (
             <li key={m.key}>
@@ -614,7 +614,7 @@ function Holdings({ state }: { state: State }) {
   const colorOf = new Map(slices.map((s) => [s.key, s.color]));
   return (
     <section className="card">
-      <CardHead title="Holdings" note={`${state.holdings.length} tokens on Solana · hover to explore`} />
+      <CardHead title="Holdings" note={`${state.holdings.length} tokens on Solana · hover for details`} />
       <Donut slices={slices} total={total} hover={hover} onHover={setHover} />
       <div className="holdings">
         {state.holdings.slice(0, 25).map((h, i) => {
@@ -705,7 +705,7 @@ function Pnl({ state }: { state: State }) {
   if ('error' in pnl) {
     return (
       <section className="card">
-        <CardHead title="Trading PnL" note="From your swaps on Solana" />
+        <CardHead title="Trading PnL" note="Based on your Solana trades" />
         <p className="muted">Trading PnL isn’t available for this wallet right now.</p>
       </section>
     );
@@ -729,22 +729,22 @@ function Pnl({ state }: { state: State }) {
   const worst = ranked.slice(-3).reverse().filter((t) => !best.includes(t) && t.total < 0);
   return (
     <section className="card">
-      <CardHead title="Trading PnL" note="Coingecko’s read of your swaps on Solana" />
+      <CardHead title="Trading PnL" note="Based on your Solana trades, via Coingecko" />
       <div className="pnl-top">
-        <Big label="Realized, all time" value={pnl.realizedUsd} />
+        <Big label="Realized (all time)" value={pnl.realizedUsd} />
         <Big
-          label="Unrealized on what you hold"
+          label="Unrealized (current holdings)"
           value={unrealizedHeld}
-          hint={unrealizedHeld === null ? 'Not in Coingecko’s PnL list for this wallet' : undefined}
+          hint={unrealizedHeld === null ? 'Coingecko has no PnL data for these holdings' : undefined}
         />
       </div>
       <PnlList title="Best trades" rows={best} />
       {worst.length > 0
         ? <PnlList title="Worst trades" rows={worst} />
-        : <p className="footnote">Coingecko returns this wallet’s 100 coins with the most realized profit, so losing trades may not show here.</p>}
+        : <p className="footnote">Coingecko lists only the 100 coins with the most realized profit, so losing trades may not appear.</p>}
       {offBook && (
         <p className="footnote">
-          Coingecko also reports {signedUsd(cgUnrealized)} unrealized across coins this wallet no longer holds, such as tokens sent out or no longer priced. Koku leaves that out.
+          Koku leaves out {signedUsd(cgUnrealized)} in unrealized PnL that Coingecko reports on coins this wallet no longer holds, such as tokens sent elsewhere or no longer priced.
         </p>
       )}
     </section>

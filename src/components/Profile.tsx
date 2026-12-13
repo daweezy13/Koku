@@ -46,7 +46,7 @@ export function ProfileMenu({ profile, current, onOpen, onEdit, onTour, onSignOu
             <div><b>{profile.name}</b><small>Saved in this browser</small></div>
           </div>
           <p className="pmenu-label">Your wallets</p>
-          {profile.wallets.length === 0 && <p className="pmenu-empty">No saved wallets yet. Sign in with a wallet and it’s saved here.</p>}
+          {profile.wallets.length === 0 && <p className="pmenu-empty">No saved wallets yet. Wallets you sign in with appear here.</p>}
           {profile.wallets.map((w) => (
             <button key={w.address} role="menuitem" className={`pmenu-item ${w.address === current ? 'on' : ''}`} onClick={pick(() => onOpen(w.address))}>
               <i className="dot" /><span>{w.label}</span><small>{verified.some((v) => v.address === w.address) ? 'Signed in · ' : ''}{shortAddress(w.address)}</small>
@@ -133,8 +133,8 @@ export function ProfileSheet({ onClose, onOpen }: { onClose: () => void; onOpen:
         </div>
 
         <div className="field">
-          <span>Default window</span>
-          <div className="seg" role="radiogroup" aria-label="Default window">
+          <span>Default period</span>
+          <div className="seg" role="radiogroup" aria-label="Default period">
             {WINDOWS.map((w) => (
               <button key={w.days} role="radio" aria-checked={days === w.days} className={days === w.days ? 'on' : ''} onClick={() => setDays(w.days)}>{w.label}</button>
             ))}

@@ -55,7 +55,7 @@ export default function RaceChart({ rows, extra = [], title = 'Your portfolio vs
             <i style={{ background: s.color }} /> {s.label}
           </button>
         ))}
-        <span className="legend-note">$100 at the start of the window</span>
+        <span className="legend-note">Each line starts at $100</span>
       </div>
       <ResponsiveContainer width="100%" height={340}>
         <ComposedChart data={data} margin={{ top: 10, right: 8, left: -12, bottom: 0 }}>

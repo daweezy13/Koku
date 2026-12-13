@@ -4,19 +4,13 @@
   --ink-950: #060a13;
   --ink-900: #0b1220;
   --ink-800: #111a2b;
-  --ink-700: #1a2438;
-  --gold-200: #ffe3a1;
   --gold-300: #ffd772;
   --gold-400: #ffc53d;
-  --gold-500: #f2a10f;
   --gold-600: #c57406;
   --gold-rgb: 255, 197, 61;
   --ivory: #f5f1e8;
   --slate-300: #a9b2c3;
   --slate-500: #6e7891;
-  --champagne: #e6dab4;
-  --ember: #ff8a4c;
-  --sky: #7fa8ff;
 
   --bg: var(--ink-950);
   --bg-2: var(--ink-900);
@@ -32,7 +26,6 @@
   --you: var(--gold-400);
   --up: #5ed4a0;
   --down: #ff7b72;
-  --gold: var(--champagne);
   --serif: 'Newsreader', 'Iowan Old Style', Georgia, serif;
   --sans: 'Geist', system-ui, -apple-system, sans-serif;
   --mono: 'Geist Mono', ui-monospace, monospace;
@@ -62,8 +55,7 @@ kbd {
 .glow {
   position: fixed; inset: -30vh -10vw auto; height: 80vh; pointer-events: none; z-index: 0;
   background:
-    radial-gradient(45vw 30vh at 50% 20%, rgba(110, 140, 210, 0.10), transparent 70%),
-    radial-gradient(30vw 25vh at 85% 15%, rgba(var(--gold-rgb), 0.05), transparent 70%);
+    radial-gradient(40vw 28vh at 70% 15%, rgba(var(--gold-rgb), 0.06), transparent 70%);
   filter: blur(20px);
 }
 .app::after {
@@ -86,7 +78,6 @@ main { flex: 1; width: min(1160px, 100%); margin: 0 auto; padding: 4px 24px 56px
 .logo-word { font: 600 23px var(--sans); letter-spacing: -0.035em; color: var(--text); }
 .mark-bar { animation: bar-rise 0.6s var(--ease) both; transform-box: fill-box; transform-origin: bottom; }
 @keyframes bar-rise { from { transform: scaleY(0.4); opacity: 0; } }
-.logo-dot { animation: pulse 2.4s ease-in-out infinite; transform-origin: 52px 11px; }
 @keyframes pulse { 50% { opacity: 0.55; transform: scale(0.8); } }
 
 .who { display: flex; align-items: center; gap: 10px; }
@@ -110,8 +101,8 @@ main { flex: 1; width: min(1160px, 100%); margin: 0 auto; padding: 4px 24px 56px
 .btn:active { transform: translateY(0) scale(0.97); }
 .btn:disabled { opacity: 0.6; cursor: progress; }
 .btn-primary { background: linear-gradient(180deg, var(--gold-300), var(--gold-400)); color: var(--ink-950); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.45) inset, 0 8px 24px -10px rgba(var(--gold-rgb), 0.6); }
-.btn-primary:hover { background: linear-gradient(180deg, var(--gold-200), var(--gold-300)); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.45) inset, 0 12px 30px -10px rgba(var(--gold-rgb), 0.75); }
-.btn-primary:active { background: var(--gold-500); }
+.btn-primary:hover { filter: brightness(1.07); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.45) inset, 0 12px 30px -10px rgba(var(--gold-rgb), 0.75); }
+.btn-primary:active { background: var(--gold-400); filter: none; }
 .btn-light { background: var(--text); color: var(--ink-950); }
 .btn-light:hover { background: #fff; }
 .btn-ghost { background: rgba(255, 255, 255, 0.04); border-color: var(--line-2); color: var(--text); }
@@ -145,9 +136,8 @@ main { flex: 1; width: min(1160px, 100%); margin: 0 auto; padding: 4px 24px 56px
 .sky::before {
   content: ''; position: absolute; inset: 0;
   background:
-    radial-gradient(120% 70% at 50% 110%, rgba(150, 175, 215, 0.28), transparent 60%),
-    radial-gradient(80% 50% at 50% 100%, rgba(var(--gold-rgb), 0.07), transparent 70%),
-    linear-gradient(180deg, #060a13 0%, #0b1220 45%, #15223b 100%);
+    radial-gradient(90% 55% at 50% 105%, rgba(var(--gold-rgb), 0.12), transparent 70%),
+    linear-gradient(180deg, var(--ink-950) 0%, var(--ink-900) 50%, var(--ink-800) 100%);
 }
 .stars {
   position: absolute; inset: 0; opacity: 0.55; animation: drift 60s linear infinite;
@@ -160,7 +150,7 @@ main { flex: 1; width: min(1160px, 100%); margin: 0 auto; padding: 4px 24px 56px
 }
 .horizon {
   position: absolute; left: -10%; right: -10%; bottom: -30%; height: 60%;
-  background: radial-gradient(closest-side, rgba(200, 215, 240, 0.18), transparent); filter: blur(30px);
+  background: radial-gradient(closest-side, rgba(var(--gold-rgb), 0.08), transparent); filter: blur(30px);
 }
 @keyframes drift { to { transform: translateY(-40px); } }
 .hero-copy { max-width: 760px; animation: rise 0.7s var(--ease) both; }
@@ -283,8 +273,7 @@ main { flex: 1; width: min(1160px, 100%); margin: 0 auto; padding: 4px 24px 56px
 .hero-card::before {
   content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background:
-    radial-gradient(70% 90% at 100% 120%, rgba(150, 175, 215, 0.16), transparent 70%),
-    radial-gradient(40% 60% at 90% 0%, rgba(var(--gold-rgb), 0.06), transparent 70%);
+    radial-gradient(50% 70% at 95% 0%, rgba(var(--gold-rgb), 0.07), transparent 70%);
 }
 .hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
 .hero-top .eyebrow { margin-bottom: 6px; }
@@ -311,10 +300,9 @@ main { flex: 1; width: min(1160px, 100%); margin: 0 auto; padding: 4px 24px 56px
 .score-card:hover { transform: translateY(-2px); border-color: rgba(255, 255, 255, 0.12); }
 .score-card::after {
   content: ''; position: absolute; top: 0; left: 20px; right: 20px; height: 1px;
-  background: linear-gradient(90deg, transparent, var(--accent), transparent); opacity: 0.7;
+  background: linear-gradient(90deg, transparent, var(--line-2), transparent);
 }
 .score-head { display: flex; align-items: center; gap: 8px; }
-.score-head .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
 .score-name { font-weight: 500; }
 .badge { margin-left: auto; font: 500 10px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; padding: 4px 8px; border-radius: 999px; }
 .badge.win { background: rgba(94, 212, 160, 0.12); color: var(--up); }
@@ -585,7 +573,7 @@ body.locked { overflow: hidden; }
 
 .avatar {
   display: inline-grid; place-items: center; flex: none; border-radius: 50%; font-weight: 600; letter-spacing: 0.02em;
-  color: var(--ink-950); background: radial-gradient(circle at 30% 25%, var(--gold-200), var(--gold-400) 55%, var(--gold-600));
+  color: var(--ink-950); background: radial-gradient(circle at 30% 25%, var(--gold-300), var(--gold-400) 55%, var(--gold-600));
   box-shadow: 0 0 0 1px rgba(var(--gold-rgb), 0.35), 0 6px 16px -6px rgba(var(--gold-rgb), 0.5);
 }
 .icon-btn {

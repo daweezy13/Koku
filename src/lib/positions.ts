@@ -33,6 +33,8 @@ export interface Position {
   /** SOL and stablecoins: what the wallet trades with, not a position it took. */
   cash: boolean;
   avgBuyUsd: number | null;
+  /** Where the average buy came from: Coingecko's PnL, or the buys Koku read in the trade window. */
+  avgFrom: 'pnl' | 'trades' | null;
   sinceBuyPct: number | null;
   unrealizedUsd: number | null;
   realizedUsd: number | null;
@@ -78,6 +80,15 @@ export function holdingStart(buys: Fill[], sells: Fill[]): { heldSince: number |
   return { heldSince: before ? null : since, heldBefore: before };
 }
 
+/** Average price of the buys since the current holding began. */
+export function avgBuy(tok: Pick<RegretToken, 'buys'>, since: number | null): number | null {
+  if (since === null) return null;
+  const buys = tok.buys.filter((f) => f.t >= since);
+  const amt = buys.reduce((a, f) => a + f.amount, 0);
+  const usd = buys.reduce((a, f) => a + f.usd, 0);
+  return amt > 0 && usd > 0 ? usd / amt : null;
+}
+
 function tradesOf(tok: RegretToken): PositionTrades {
   const all = [...tok.buys, ...tok.sells].map((f) => f.t);
   const { heldSince, heldBefore } = holdingStart(tok.buys, tok.sells);
@@ -109,7 +120,12 @@ export function buildPositions(
     const p = pnlBy.get(mint);
     const tok = tokBy.get(mint) ?? null;
     const mv = moveBy.get(h.key);
-    const avg = p?.avgBuyUsd && p.avgBuyUsd > 0 ? p.avgBuyUsd : null;
+    const trades = tok ? tradesOf(tok) : null;
+    const fromPnl = p?.avgBuyUsd && p.avgBuyUsd > 0 ? p.avgBuyUsd : null;
+    // With no PnL from Coingecko, average the buys Koku read, but only when the
+    // whole holding was bought inside the window, so the average isn't missing older buys.
+    const fromTrades = !fromPnl && tok && trades && !trades.heldBefore ? avgBuy(tok, trades.heldSince) : null;
+    const avg = fromPnl ?? fromTrades;
     return {
       key: h.key,
       mint: h.mint,
@@ -122,12 +138,13 @@ export function buildPositions(
       change24hPct: h.change24hPct,
       cash: mint === WSOL || isStable(h.symbol),
       avgBuyUsd: avg,
+      avgFrom: fromPnl ? 'pnl' : fromTrades ? 'trades' : null,
       sinceBuyPct: avg && h.priceUsd ? (h.priceUsd / avg - 1) * 100 : null,
       unrealizedUsd: p?.unrealizedUsd ?? null,
       realizedUsd: p?.realizedUsd ?? null,
       windowReturnPct: mv?.returnPct ?? null,
       windowChangeUsd: mv?.contributionUsd ?? null,
-      trades: tok ? tradesOf(tok) : null,
+      trades,
       tok,
     };
   });
@@ -136,6 +153,10 @@ export function buildPositions(
 export interface PositionStats {
   tracked: number;
   inProfit: number;
+  /** Coins up over the chosen period, and how many have price history for it. */
+  upInWindow: number;
+  withWindow: number;
+  rankBy: 'buy' | 'window';
   best: Position | null;
   worst: Position | null;
   tradeCount: number | null;
@@ -146,8 +167,12 @@ export interface PositionStats {
 
 export function positionStats(positions: Position[], regret: ApiRegret | null): PositionStats {
   const open = positions.filter((p) => !p.cash);
+  // Rank by return since the average buy where at least two positions have one;
+  // otherwise by the price change over the chosen period, which every coin with history has.
   const withBuy = open.filter((p) => p.sinceBuyPct !== null);
-  const ranked = [...withBuy].sort((a, b) => (b.sinceBuyPct ?? 0) - (a.sinceBuyPct ?? 0));
+  const rankBy: PositionStats['rankBy'] = withBuy.length >= 2 ? 'buy' : 'window';
+  const metric = (p: Position) => (rankBy === 'buy' ? p.sinceBuyPct : p.windowReturnPct);
+  const ranked = open.filter((p) => metric(p) !== null).sort((a, b) => metric(b)! - metric(a)!);
   const best = ranked[0] ?? null;
   const worst = ranked.length > 1 ? ranked[ranked.length - 1] : null;
 
@@ -172,10 +197,14 @@ export function positionStats(positions: Position[], regret: ApiRegret | null): 
     if (dated) longestHeld = { position: dated, since: dated.trades!.heldSince };
   }
 
-  const pnlKnown = open.filter((p) => p.unrealizedUsd !== null);
+  const costKnown = open.filter((p) => p.sinceBuyPct !== null);
+  const windowKnown = open.filter((p) => p.windowReturnPct !== null);
   return {
-    tracked: pnlKnown.length,
-    inProfit: pnlKnown.filter((p) => (p.unrealizedUsd ?? 0) > 0).length,
+    tracked: costKnown.length,
+    inProfit: costKnown.filter((p) => (p.sinceBuyPct ?? 0) > 0).length,
+    upInWindow: windowKnown.filter((p) => (p.windowReturnPct ?? 0) > 0).length,
+    withWindow: windowKnown.length,
+    rankBy,
     best,
     worst: worst && worst !== best ? worst : null,
     tradeCount: regret ? regret.tradeCount : null,

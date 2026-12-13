@@ -49,6 +49,8 @@ export interface Analysis {
   excluded: string[];
   movers: ReturnType<typeof contributions>;
   firstDate: string;
+  /** Daily closing price of each holding over the window, one value per chart row. */
+  prices: Record<string, (number | null)[]>;
 }
 
 type Status = 'idle' | 'loading' | 'ready' | 'error';
@@ -161,6 +163,7 @@ export function useKoku(address: string | null, days: WindowDays) {
       excluded: replay.excluded,
       movers: contributions(holdings, daily, dates),
       firstDate: start,
+      prices: Object.fromEntries(holdings.filter((h) => daily[h.key]).map((h) => [h.key, forwardFill(daily[h.key], dates)])),
     };
   }, [history, holdings, days]);
 

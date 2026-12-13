@@ -14,7 +14,7 @@ import ShareSheet from './ShareSheet';
 import { useRegret, useRivals } from '../lib/useExtras';
 import type { RegretSummary } from '../lib/regret';
 import type { ApiRegret } from '../lib/api';
-import { buildPositions, positionStats, type Position, type PositionStats } from '../lib/positions';
+import { buildPositions, positionStats, tradeMint, WSOL as WSOL_MINT, type Position, type PositionStats } from '../lib/positions';
 import { isStable } from '../lib/analytics';
 
 type State = ReturnType<typeof useKoku>;
@@ -40,7 +40,16 @@ interface Props {
 
 export default function Dashboard({ address, days, onDays, tab, onTab, state }: Props) {
   const { status, error, portfolio, holdings, analysis, historyLoading, concentration } = state;
-  const regret = useRegret(status === 'ready' ? address : null);
+  // Held coins (not SOL or stablecoins), so Holdings can show their trades too.
+  const heldMints = useMemo(
+    () => (portfolio?.holdings ?? [])
+      .filter((h) => (h.valueUsd ?? 0) >= 1 && !isStable(h.symbol) && tradeMint(h.mint) !== WSOL_MINT)
+      .sort((a, b) => (b.valueUsd ?? 0) - (a.valueUsd ?? 0))
+      .slice(0, 10)
+      .map((h) => h.mint),
+    [portfolio],
+  );
+  const regret = useRegret(status === 'ready' ? address : null, heldMints);
   const summary = useRegretSummary(regret.data, portfolio?.holdings);
   const rivals = useRivals(address, portfolio);
   const compareList = useCompareList();
@@ -615,7 +624,7 @@ function HoldingsTab({ state, regret, regretLoading, windowLong }: { state: Stat
     <div className="grid-2 holdings-tab">
       <Holdings positions={positions} colorOf={colorOf} selected={selected?.key ?? null} onSelect={pick} />
       <div className="stack">
-        <PositionsSummary stats={stats} regret={regret} loading={regretLoading} onSelect={pick} />
+        <PositionsSummary stats={stats} regret={regret} loading={regretLoading} onSelect={pick} windowLong={windowLong} />
         <Pnl state={state} />
         <div ref={detailRef} className="position-sticky">
           {selected && (
@@ -626,6 +635,7 @@ function HoldingsTab({ state, regret, regretLoading, windowLong }: { state: Stat
               windowLong={windowLong}
               regret={regret}
               regretLoading={regretLoading}
+              prices={state.analysis?.prices[selected.key] ?? null}
             />
           )}
         </div>
@@ -694,27 +704,36 @@ const day = (t: number) => {
   const sameYear = d.getUTCFullYear() === new Date().getUTCFullYear();
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }), timeZone: 'UTC' });
 };
+const coverage = (r: ApiRegret) => r.partial ? `the most recent ${Math.round(r.coveredDays ?? r.windowDays)} days of a very busy wallet` : 'the last 6 months';
 const windowStart = (r: ApiRegret) => Date.parse(r.fetchedAt) / 1000 - (r.coveredDays ?? r.windowDays) * 86400;
 
-function PositionsSummary({ stats, regret, loading, onSelect }: { stats: PositionStats; regret: ApiRegret | null; loading: boolean; onSelect: (key: string) => void }) {
+function PositionsSummary({ stats, regret, loading, onSelect, windowLong }: { stats: PositionStats; regret: ApiRegret | null; loading: boolean; onSelect: (key: string) => void; windowLong: string }) {
+  const vs = (n: number | null) => stats.rankBy === 'buy' ? `${pct(n, 0)} vs your buy` : `${pct(n, 0)} over ${windowLong}`;
+  const metric = (p: Position) => (stats.rankBy === 'buy' ? p.sinceBuyPct : p.windowReturnPct);
   const tradesLabel = loading ? 'Loading' : stats.tradeCount === null ? 'Not available' : `${stats.tradeCount.toLocaleString('en-US')}${stats.tradesPartial ? '+' : ''}`;
   const held = stats.longestHeld;
   const tiles: { label: string; value: ReactNode; sub: ReactNode; key?: string | null; toneOf?: number | null }[] = [
-    {
-      label: 'In profit',
-      value: stats.tracked ? `${stats.inProfit} of ${stats.tracked}` : 'n/a',
-      sub: stats.tracked ? 'positions above their average buy' : 'No cost data for these coins',
-    },
+    stats.tracked >= 2 || !stats.withWindow
+      ? {
+          label: 'In profit',
+          value: stats.tracked ? `${stats.inProfit} of ${stats.tracked}` : 'n/a',
+          sub: stats.tracked ? 'coins priced above your average buy' : 'No cost data for these coins',
+        }
+      : {
+          label: 'Up this period',
+          value: `${stats.upInWindow} of ${stats.withWindow}`,
+          sub: `coins up over ${windowLong}`,
+        },
     {
       label: 'Best position',
       value: stats.best ? stats.best.symbol : 'n/a',
-      sub: stats.best ? <span className={tone(stats.best.sinceBuyPct)}>{pct(stats.best.sinceBuyPct, 0)} vs your buy</span> : 'Needs an average buy price',
+      sub: stats.best ? <span className={tone(metric(stats.best))}>{vs(metric(stats.best))}</span> : 'Needs price history',
       key: stats.best?.key,
     },
     {
       label: 'Worst position',
       value: stats.worst ? stats.worst.symbol : 'n/a',
-      sub: stats.worst ? <span className={tone(stats.worst.sinceBuyPct)}>{pct(stats.worst.sinceBuyPct, 0)} vs your buy</span> : 'Needs two positions with a buy price',
+      sub: stats.worst ? <span className={tone(metric(stats.worst))}>{vs(metric(stats.worst))}</span> : 'Needs two coins with price history',
       key: stats.worst?.key,
     },
     { label: 'Trades', value: tradesLabel, sub: 'swaps in the last 6 months' },
@@ -729,7 +748,7 @@ function PositionsSummary({ stats, regret, loading, onSelect }: { stats: Positio
       value: loading ? 'Loading' : held?.position.symbol ?? 'n/a',
       sub: held
         ? held.since !== null ? `since ${day(held.since)}` : `since before ${regret ? day(windowStart(regret)) : '6 months ago'}`
-        : 'No buys found in 6 months',
+        : 'No buys of the coins you hold were found',
       key: held?.position.key,
     },
   ];
@@ -750,21 +769,21 @@ function PositionsSummary({ stats, regret, loading, onSelect }: { stats: Positio
       </div>
       {regret && (
         <p className="footnote">
-          Trade figures cover {regret.partial ? `the ${Math.round(regret.coveredDays ?? regret.windowDays)} most recent days of a very busy wallet` : 'the last 6 months'} and the 12 coins this wallet traded most.
+          Trade figures cover {coverage(regret)}, for the coins you hold and the 12 this wallet traded most.
         </p>
       )}
     </section>
   );
 }
 
-function PositionDetail({ p, color, windowLong, regret, regretLoading }: { p: Position; color: string; windowLong: string; regret: ApiRegret | null; regretLoading: boolean }) {
+function PositionDetail({ p, color, windowLong, regret, regretLoading, prices }: { p: Position; color: string; windowLong: string; regret: ApiRegret | null; regretLoading: boolean; prices: (number | null)[] | null }) {
   const t = p.trades;
   const heldLabel = !t ? '—' : t.heldSince !== null ? day(t.heldSince) : t.heldBefore ? `Before ${regret ? day(windowStart(regret)) : '6 months ago'}` : '—';
   const rows: { label: string; value: ReactNode }[] = [
     { label: 'Average buy', value: p.avgBuyUsd !== null ? price(p.avgBuyUsd) : 'Not known' },
     { label: 'Price now', value: price(p.priceUsd) },
     { label: 'Since your buy', value: <span className={tone(p.sinceBuyPct)}>{p.sinceBuyPct !== null ? pct(p.sinceBuyPct) : '—'}</span> },
-    { label: `Last ${windowLong}`, value: <span className={tone(p.windowReturnPct)}>{p.windowReturnPct !== null ? pct(p.windowReturnPct) : '—'}</span> },
+    { label: windowLong.replace(/^the l/, 'L'), value: <span className={tone(p.windowReturnPct)}>{p.windowReturnPct !== null ? pct(p.windowReturnPct) : '—'}</span> },
     { label: 'Unrealized PnL', value: <span className={tone(p.unrealizedUsd)}>{signedUsd(p.unrealizedUsd)}</span> },
     { label: 'Realized PnL', value: <span className={tone(p.realizedUsd)}>{signedUsd(p.realizedUsd)}</span> },
     { label: 'Trades, 6 months', value: t ? `${t.buys} buy${t.buys === 1 ? '' : 's'} · ${t.sells} sell${t.sells === 1 ? '' : 's'}` : regretLoading ? 'Loading' : 'None found' },
@@ -782,15 +801,53 @@ function PositionDetail({ p, color, windowLong, regret, regretLoading }: { p: Po
           <span className="muted">{pct(p.sharePct, 1, false)} of portfolio · <span className={tone(p.change24hPct)}>{pct(p.change24hPct)} 24h</span></span>
         </div>
       </div>
-      {p.tok && p.tok.series.length > 1 && <PositionChart p={p} />}
+      {p.tok && p.tok.series.length > 1
+        ? <PositionChart p={p} />
+        : prices && prices.filter((v) => v !== null).length > 1 && <WindowChart p={p} prices={prices} windowLong={windowLong} />}
       <dl className="pd-grid">
         {rows.map((r) => (
           <div key={r.label}><dt>{r.label}</dt><dd>{r.value}</dd></div>
         ))}
       </dl>
       {p.cash && <p className="footnote">Koku treats {p.symbol} as cash, since it’s what this wallet trades with, so it’s left out of the position stats.</p>}
-      {!p.cash && !t && !regretLoading && <p className="footnote">Koku found no trades in {p.symbol} among this wallet’s 12 most traded coins in the last 6 months.</p>}
+      {!p.cash && p.avgFrom === 'trades' && t?.heldSince != null && (
+        <p className="footnote">Coingecko has no cost data for {p.symbol}, so the average buy is worked out from your buys since {day(t.heldSince)}.</p>
+      )}
+      {!p.cash && !t && !regretLoading && regret && <p className="footnote">Koku found no swaps of {p.symbol} in {coverage(regret)}. It may have come in by transfer, or been bought before then.</p>}
     </section>
+  );
+}
+
+function WindowChart({ p, prices, windowLong }: { p: Position; prices: (number | null)[]; windowLong: string }) {
+  const W = 340;
+  const H = 96;
+  const pts = prices.map((v, i) => [i, v] as const).filter((q): q is readonly [number, number] => q[1] !== null);
+  const ref = [...pts.map((q) => q[1]), ...(p.avgBuyUsd ? [p.avgBuyUsd] : [])];
+  const lo = Math.min(...ref);
+  const hi = Math.max(...ref);
+  const x = (i: number) => (i / Math.max(1, prices.length - 1)) * W;
+  const y = (v: number) => H - 6 - ((v - lo) / Math.max(1e-18, hi - lo)) * (H - 12);
+  const line = pts.map((q, i) => `${i ? 'L' : 'M'}${x(q[0]).toFixed(1)} ${y(q[1]).toFixed(1)}`).join(' ');
+  const area = `${line} L${x(pts[pts.length - 1][0])} ${H} L${x(pts[0][0])} ${H} Z`;
+  const up = pts[pts.length - 1][1] >= pts[0][1];
+  return (
+    <figure className="pd-chart">
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={`${p.symbol} price over ${windowLong}`}>
+        <defs>
+          <linearGradient id={`pd-wfill-${p.key}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor={up ? '#5ed4a0' : '#ff7b72'} stopOpacity="0.22" />
+            <stop offset="1" stopColor={up ? '#5ed4a0' : '#ff7b72'} stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <path d={area} fill={`url(#pd-wfill-${p.key})`} />
+        <path d={line} className={`pd-line ${up ? 'up' : 'down'}`} vectorEffect="non-scaling-stroke" />
+        {p.avgBuyUsd !== null && <line x1="0" x2={W} y1={y(p.avgBuyUsd)} y2={y(p.avgBuyUsd)} className="pd-avg" vectorEffect="non-scaling-stroke" />}
+      </svg>
+      <figcaption>
+        <span>Price over {windowLong}</span>
+        {p.avgBuyUsd !== null && <span><i className="avg" />Your average buy</span>}
+      </figcaption>
+    </figure>
   );
 }
 

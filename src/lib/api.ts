@@ -81,8 +81,8 @@ export interface ApiRivals {
   fetchedAt: string;
 }
 
-export const fetchRegret = (address: string) =>
-  get<ApiRegret>(`/api/regret?address=${encodeURIComponent(address)}`);
+export const fetchRegret = (address: string, held: string[] = []) =>
+  get<ApiRegret>(`/api/regret?address=${encodeURIComponent(address)}${held.length ? `&held=${held.map(encodeURIComponent).join(',')}` : ''}`);
 
 export const fetchRivals = (mints: string[]) =>
   get<ApiRivals>(`/api/rivals?mints=${mints.map(encodeURIComponent).join(',')}`);

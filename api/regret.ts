@@ -11,6 +11,7 @@ const WINDOW_DAYS = 180;
 const STEP_DAYS = 15; // the trades endpoint takes at most 30 days per request
 const MAX_PAGES_PER_STEP = 2;
 const MAX_TOKENS = 12;
+const MAX_HELD = 10;
 
 // Treated as cash: swapping into these is selling, swapping out of them is buying.
 const QUOTE = new Set([
@@ -129,7 +130,15 @@ async function fetchTrades(address: string): Promise<Fetched> {
 }
 
 export default async function handler(req: Request): Promise<Response> {
-  const address = new URL(req.url).searchParams.get('address')?.trim() ?? '';
+  const url = new URL(req.url);
+  const address = url.searchParams.get('address')?.trim() ?? '';
+  // Coins the wallet holds now, so their trades come back even when they're
+  // not among the most traded. Capped to keep the price-history calls small.
+  const held = (url.searchParams.get('held') ?? '')
+    .split(',')
+    .map((m) => m.trim())
+    .filter((m) => SOLANA_ADDRESS.test(m) && !QUOTE.has(m))
+    .slice(0, MAX_HELD);
   if (!SOLANA_ADDRESS.test(address)) return json({ error: 'That is not a Solana address.' }, 400);
 
   try {
@@ -169,6 +178,10 @@ export default async function handler(req: Request): Promise<Response> {
       .sort((x, y) => y.weight - x.weight)
       .slice(0, MAX_TOKENS)
       .map((x) => x.a);
+    for (const m of held) {
+      const a = byMint.get(m);
+      if (a && !ranked.includes(a)) ranked.push(a);
+    }
 
     const errors: Record<string, string> = {};
     const tokens = await pool(ranked, 6, async (a) => {

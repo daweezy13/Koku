@@ -5,17 +5,18 @@ import { isStable } from './analytics';
 
 type Load<T> = { data: T | null; error: string | null; loading: boolean };
 
-export function useRegret(address: string | null): Load<ApiRegret> {
+export function useRegret(address: string | null, held: string[] = []): Load<ApiRegret> {
   const [state, setState] = useState<Load<ApiRegret>>({ data: null, error: null, loading: false });
+  const heldKey = held.join(',');
   useEffect(() => {
     if (!address) return;
     let live = true;
     setState({ data: null, error: null, loading: true });
-    fetchRegret(address)
+    fetchRegret(address, heldKey ? heldKey.split(',') : [])
       .then((data) => live && setState({ data, error: null, loading: false }))
       .catch((e: Error) => live && setState({ data: null, error: e.message, loading: false }));
     return () => { live = false; };
-  }, [address]);
+  }, [address, heldKey]);
   return state;
 }
 

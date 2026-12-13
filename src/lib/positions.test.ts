@@ -75,3 +75,36 @@ describe('buildPositions and positionStats', () => {
     expect(s).toMatchObject({ tracked: 0, best: null, worst: null, tradeCount: null, mostTraded: null, longestHeld: null });
   });
 });
+
+describe('fallbacks when Coingecko has no cost data', () => {
+  const holdings = [
+    h({ key: 'a', mint: 'A', symbol: 'AAA', valueUsd: 300, priceUsd: 3, amount: 100 }),
+    h({ key: 'b', mint: 'B', symbol: 'BBB', valueUsd: 200, priceUsd: 1, amount: 200 }),
+  ];
+  const regret: ApiRegret = {
+    address: 'x', windowDays: 180, tradeCount: 3, partial: false, errors: {}, fetchedAt: '',
+    tokens: [
+      { mint: 'A', symbol: 'AAA', name: 'A', buys: [fill(10, 50, 1), fill(20, 50, 3)], sells: [], series: [], priceNow: 3 },
+      { mint: 'B', symbol: 'BBB', name: 'B', buys: [], sells: [fill(10, 5)], series: [], priceNow: 1 },
+    ],
+  };
+  const movers = [{ key: 'a', returnPct: -10, contributionUsd: -30 }, { key: 'b', returnPct: 25, contributionUsd: 40 }];
+  const ps = buildPositions(holdings, [], regret, movers);
+
+  it('averages the buys Koku read when the whole holding was bought in the window', () => {
+    expect(ps[0].avgBuyUsd).toBeCloseTo(2);
+    expect(ps[0].avgFrom).toBe('trades');
+    expect(ps[0].sinceBuyPct).toBeCloseTo(50);
+  });
+  it('leaves the average out when the coin was held from before the window', () => {
+    expect(ps[1].avgBuyUsd).toBeNull();
+    expect(ps[1].avgFrom).toBeNull();
+  });
+  it('ranks by the period return when fewer than two coins have a buy price', () => {
+    const s = positionStats(ps, regret);
+    expect(s.rankBy).toBe('window');
+    expect(s.best?.symbol).toBe('BBB');
+    expect(s.worst?.symbol).toBe('AAA');
+    expect(s).toMatchObject({ upInWindow: 1, withWindow: 2, tracked: 1, inProfit: 1 });
+  });
+});

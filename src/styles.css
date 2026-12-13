@@ -86,7 +86,11 @@ main { flex: 1; width: min(1160px, 100%); margin: 0 auto; padding: 4px 24px 56px
 .logo-word { font: 600 23px var(--sans); letter-spacing: -0.035em; color: var(--text); }
 .mark-bar { animation: bar-rise 0.6s var(--ease) both; transform-box: fill-box; transform-origin: bottom; }
 @keyframes bar-rise { from { transform: scaleY(0.4); opacity: 0; } }
-.logo-dot { animation: pulse 2.4s ease-in-out infinite; transform-origin: 52.6px 9.4px; }
+.logo-dot { animation: pulse 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.brand:hover .logo-dot { animation: blink 0.5s ease-in-out 3; }
+.brand:hover .mark-bar { animation: bar-wave 0.5s var(--ease) both; }
+@keyframes blink { 50% { opacity: 0.15; transform: scale(1.35); } }
+@keyframes bar-wave { 50% { transform: scaleY(0.82); } }
 @keyframes pulse { 50% { opacity: 0.55; transform: scale(0.8); } }
 
 .who { display: flex; align-items: center; gap: 10px; }
@@ -757,5 +761,5 @@ body.locked { overflow: hidden; }
   .addr-pill small { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tour-stage, .sheet, .pmenu-pop, .invite, .tv-row, .tv-track i, .mark-bar { animation: none !important; }
+  .tour-stage, .sheet, .pmenu-pop, .invite, .tv-row, .tv-track i, .mark-bar, .logo-dot { animation: none !important; }
 }

@@ -225,7 +225,11 @@ export interface Concentration {
   stableSharePct: number;
 }
 
-const STABLES = new Set(['USDC', 'USDT', 'PYUSD', 'USDS', 'USDG', 'FDUSD', 'DAI', 'USDE', 'USD1', 'EURC']);
+/** Symbols treated as cash. CASH is a dollar stablecoin on Solana. */
+export const STABLES = new Set([
+  'USDC', 'USDT', 'PYUSD', 'USDS', 'USDG', 'FDUSD', 'DAI', 'USDE', 'USD1', 'EURC', 'CASH', 'USDH', 'AUSD', 'USDP', 'TUSD', 'FRAX', 'USDB',
+]);
+export const isStable = (symbol: string) => STABLES.has(symbol.toUpperCase());
 
 export function concentration(holdings: Holding[]): Concentration {
   const total = holdings.reduce((a, h) => a + (h.valueUsd ?? 0), 0);

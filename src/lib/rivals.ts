@@ -6,6 +6,12 @@ export interface RivalRank {
   mint: string;
   symbol: string;
   field: number; // rivals compared against, plus you
+  /** Traders on Coingecko's list for this coin (up to 50), you included if you're on it. */
+  listSize: number;
+  /** You're on Coingecko's list, or your profit beats someone on it. */
+  inTop: boolean;
+  /** Top traders left out of the entry-price comparison for a buy price far from the rest. */
+  outliers: number;
   /** 1 = best realized profit of everyone in the field. */
   profitRank: number | null;
   /** How many top traders paid more per token than you did. */
@@ -21,15 +27,25 @@ export function rankAgainst(me: string, mine: ApiPnlToken, rivals: ApiRival[]): 
   const others = rivals.filter((r) => r.address !== me);
   const myRealized = mine.realizedUsd;
   const myBuy = mine.avgBuyUsd && mine.avgBuyUsd > 0 ? mine.avgBuyUsd : null;
-  const buyers = others.filter((r) => r.avgBuyUsd !== null && r.avgBuyUsd > 0);
-  const sortedBuys = buyers.map((r) => r.avgBuyUsd as number).sort((a, b) => a - b);
-  const median = sortedBuys.length ? sortedBuys[Math.floor(sortedBuys.length / 2)] : null;
+  const priced = others.filter((r) => r.avgBuyUsd !== null && r.avgBuyUsd > 0);
+  const median = medianOf(priced.map((r) => r.avgBuyUsd as number));
+  // Coingecko sometimes reports an average buy price far from the coin's range
+  // (e.g. $148 on a $0.09 token). Leave out anything over 10x from the median.
+  const buyers = median === null ? priced : priced.filter((r) => {
+    const x = r.avgBuyUsd as number;
+    return x <= median * 10 && x >= median / 10;
+  });
+  const onList = rivals.some((r) => r.address === me);
+  const profitRank = myRealized === null ? null : 1 + others.filter((r) => (r.realizedUsd ?? -Infinity) > myRealized).length;
   const best = [...others].sort((a, b) => (b.realizedUsd ?? -Infinity) - (a.realizedUsd ?? -Infinity))[0] ?? null;
   return {
     mint: mine.mint,
     symbol: mine.symbol,
     field: others.length + 1,
-    profitRank: myRealized === null ? null : 1 + others.filter((r) => (r.realizedUsd ?? -Infinity) > myRealized).length,
+    listSize: rivals.length,
+    inTop: profitRank !== null && (onList || profitRank <= others.length),
+    outliers: priced.length - buyers.length,
+    profitRank,
     cheaperThan: myBuy === null ? null : buyers.filter((r) => (r.avgBuyUsd as number) > myBuy).length,
     buyersCompared: buyers.length,
     myRealizedUsd: myRealized,
@@ -37,4 +53,11 @@ export function rankAgainst(me: string, mine: ApiPnlToken, rivals: ApiRival[]): 
     best,
     medianAvgBuyUsd: median,
   };
+}
+
+function medianOf(xs: number[]): number | null {
+  if (!xs.length) return null;
+  const s = [...xs].sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }

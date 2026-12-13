@@ -1,14 +1,15 @@
 import type { RivalRank } from '../lib/rivals';
-import { shortAddress, signedUsd, usd } from '../lib/format';
+import { price, shortAddress, signedUsd, usd } from '../lib/format';
 
 interface Props {
   ranks: RivalRank[];
   loading: boolean;
   error: string | null;
   asked: number;
+  missing: string[];
 }
 
-export default function Rivals({ ranks, loading, error, asked }: Props) {
+export default function Rivals({ ranks, loading, error, asked, missing }: Props) {
   if (asked === 0) {
     return (
       <section className="card rivals">
@@ -21,19 +22,26 @@ export default function Rivals({ ranks, loading, error, asked }: Props) {
       {loading && <div className="loading inline"><span className="ruler"><i /><i /><i /><i /><i /></span><span>Pulling each coin’s leaderboard…</span></div>}
       {!loading && error && <p className="muted">Couldn’t load the leaderboards right now. {error}</p>}
       {!loading && !error && ranks.length === 0 && (
-        <p className="muted">None of your coins have a leaderboard yet. Coingecko ranks traders on tokens launched since September 2023, not stablecoins or SOL.</p>
+        <p className="muted">None of your coins have a leaderboard yet. Coingecko only ranks traders on some tokens, mostly ones launched since September 2023.</p>
       )}
       {ranks.length > 0 && (
         <div className="rival-list">
           {ranks.map((r) => <RivalRow key={r.mint} r={r} />)}
         </div>
       )}
+      {!loading && (ranks.length > 0 || missing.length > 0) && (
+        <p className="footnote">
+          Your {asked} biggest coins by amount bought, leaving out SOL and stablecoins.
+          {missing.length > 0 && ` No leaderboard from Coingecko for ${missing.join(', ')}.`}
+          {' '}Entry prices more than 10x from the top traders’ median are left out.
+        </p>
+      )}
     </section>
   );
 }
 
 function RivalRow({ r }: { r: RivalRank }) {
-  const inTop = r.profitRank !== null && r.profitRank <= r.field - 1 && r.profitRank <= 50;
+  const inTop = r.inTop;
   const cheaperShare = r.cheaperThan !== null && r.buyersCompared > 0 ? r.cheaperThan / r.buyersCompared : null;
   const bestName = r.best ? (r.best.label ?? shortAddress(r.best.address)) : null;
   return (
@@ -41,7 +49,7 @@ function RivalRow({ r }: { r: RivalRank }) {
       <div className="rival-head">
         <span className="sym">{r.symbol}</span>
         <span className={`rank ${inTop ? 'up' : ''}`}>
-          {r.profitRank === null ? 'Unranked' : inTop ? `#${r.profitRank} of ${r.field}` : `Outside the top ${r.field - 1}`}
+          {r.profitRank === null ? 'Unranked' : inTop ? `#${r.profitRank} of ${r.listSize}` : `Outside the top ${r.listSize}`}
         </span>
       </div>
       <div className="rival-bar" aria-hidden="true">
@@ -49,7 +57,7 @@ function RivalRow({ r }: { r: RivalRank }) {
       </div>
       <p className="rival-line">
         {cheaperShare !== null
-          ? <>You paid {usd(r.myAvgBuyUsd)} a token, cheaper than <b>{r.cheaperThan}</b> of the top {r.buyersCompared}.</>
+          ? <>You paid {price(r.myAvgBuyUsd)} a token against a median of {price(r.medianAvgBuyUsd)}, cheaper than <b>{r.cheaperThan}</b> of {r.buyersCompared} top traders.</>
           : <>No buy price on record for you.</>}
         {' '}You realized <b className={(r.myRealizedUsd ?? 0) >= 0 ? 'up' : 'down'}>{signedUsd(r.myRealizedUsd)}</b>
         {bestName && r.best?.realizedUsd !== null && <>; the leader, {bestName}, took <b>{usd(r.best!.realizedUsd, { compact: true })}</b></>}.

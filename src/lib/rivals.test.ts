@@ -17,5 +17,19 @@ describe('rankAgainst', () => {
     expect(rank.cheaperThan).toBe(2);
     expect(rank.best?.address).toBe('A');
     expect(rank.medianAvgBuyUsd).toBe(0.03);
+    expect(rank.inTop).toBe(true);
+    expect(rank.listSize).toBe(4);
+  });
+  it('drops entry prices far from the median and ranks last place on the list', () => {
+    const field = [r('A', 9000, 0.01), r('B', 1000, 0.03), r('C', 100, 0.02), r('D', 50, 148), r('ME', 10, 0.02)];
+    const rank = rankAgainst('ME', { ...mine, realizedUsd: 10 }, field);
+    expect(rank.outliers).toBe(1);
+    expect(rank.buyersCompared).toBe(3);
+    expect(rank.profitRank).toBe(5);
+    expect(rank.inTop).toBe(true);
+  });
+  it('is outside the top when not on the list and beaten by everyone', () => {
+    const rank = rankAgainst('ME', { ...mine, realizedUsd: 1 }, [r('A', 9000, 0.01), r('B', 1000, 0.03)]);
+    expect(rank.inTop).toBe(false);
   });
 });

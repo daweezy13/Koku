@@ -9,6 +9,7 @@ import PaperHands, { paperScore, useRegretSummary } from './PaperHands';
 import Rivals from './Rivals';
 import { useRegret, useRivals } from '../lib/useExtras';
 import type { RegretSummary } from '../lib/regret';
+import { isStable } from '../lib/analytics';
 
 type State = ReturnType<typeof useKoku>;
 
@@ -16,7 +17,7 @@ export const TABS = [
   { id: 'overview', label: 'Overview', title: 'Overview', blurb: 'Where your portfolio stands today, and where to look next.' },
   { id: 'benchmarks', label: 'Benchmarks', title: 'The benchmark race', blurb: 'What $100 in your portfolio became next to $100 in gold, Bitcoin and the S&P 500, and the risk each one took.' },
   { id: 'exits', label: 'Exits', title: 'Exit review', blurb: 'Every coin you sold in the last 6 months, priced today and at its later high, and what a set exit plan would have done.' },
-  { id: 'leaderboard', label: 'Leaderboard', title: 'You vs the top traders', blurb: 'Your rank against the 50 most profitable wallets on each coin you’ve traded.' },
+  { id: 'leaderboard', label: 'Leaderboard', title: 'You vs the top traders', blurb: 'Your rank against the 50 most profitable wallets on your biggest coins.' },
   { id: 'holdings', label: 'Holdings', title: 'Holdings and PnL', blurb: 'What you hold today, and what your trades have made or lost.' },
 ] as const;
 export type TabId = (typeof TABS)[number]['id'];
@@ -511,7 +512,7 @@ function Holdings({ state }: { state: State }) {
   const rest = total - top.reduce((a, h) => a + (h.valueUsd ?? 0), 0);
   const slices = [
     ...top.map((h, i) => ({ key: h.key, label: h.symbol, value: h.valueUsd ?? 0, color: SLICE_COLORS[i] })),
-    ...(rest > total * 0.005 ? [{ key: '__other', label: 'Other', value: rest, color: 'rgba(255,255,255,0.25)' }] : []),
+    ...(rest > 0 ? [{ key: '__other', label: 'Other', value: rest, color: 'rgba(255,255,255,0.25)' }] : []),
   ];
   const colorOf = new Map(slices.map((s) => [s.key, s.color]));
   return (
@@ -598,6 +599,9 @@ function Donut({ slices, total, hover, onHover }: { slices: Slice[]; total: numb
   );
 }
 
+const WSOL = 'So11111111111111111111111111111111111111112';
+const NATIVE_SOL = '11111111111111111111111111111111';
+
 function Pnl({ state }: { state: State }) {
   const pnl = state.portfolio?.pnl;
   if (!pnl) return null;
@@ -609,20 +613,39 @@ function Pnl({ state }: { state: State }) {
       </section>
     );
   }
-  const ranked = [...pnl.tokens]
+  // Unrealized PnL only on what the wallet holds now. Coingecko's own total also
+  // counts coins the wallet no longer holds (sent out, or no longer priced),
+  // which can dwarf the wallet itself, so it's mentioned rather than shown.
+  const held = new Set((state.portfolio?.holdings ?? []).map((h) => (h.mint === NATIVE_SOL ? WSOL : h.mint)));
+  const heldRows = pnl.tokens.filter((t) => held.has(t.mint) && t.unrealizedUsd !== null);
+  const unrealizedHeld = heldRows.length ? heldRows.reduce((a, t) => a + (t.unrealizedUsd ?? 0), 0) : null;
+  const total = state.portfolio?.totalValueUsd ?? 0;
+  const cgUnrealized = pnl.unrealizedUsd;
+  const offBook = cgUnrealized !== null && Math.abs(cgUnrealized - (unrealizedHeld ?? 0)) > Math.max(1000, total);
+
+  // SOL and stablecoins are what this wallet trades with, not positions.
+  const ranked = pnl.tokens
+    .filter((t) => t.mint !== WSOL && !isStable(t.symbol))
     .map((t) => ({ ...t, total: (t.realizedUsd ?? 0) + (t.unrealizedUsd ?? 0) }))
     .sort((a, b) => b.total - a.total);
   const best = ranked.slice(0, 3);
   const worst = ranked.slice(-3).reverse().filter((t) => !best.includes(t) && t.total < 0);
   return (
     <section className="card">
-      <CardHead title="Trading PnL" note="Coingecko’s read of every buy and sell on Solana" />
+      <CardHead title="Trading PnL" note="Coingecko’s read of your swaps on Solana" />
       <div className="pnl-top">
-        <Big label="Realized" value={pnl.realizedUsd} />
-        <Big label="Unrealized" value={pnl.unrealizedUsd} />
+        <Big label="Realized, all time" value={pnl.realizedUsd} />
+        <Big label="Unrealized on what you hold" value={unrealizedHeld} />
       </div>
       <PnlList title="Best trades" rows={best} />
-      {worst.length > 0 && <PnlList title="Worst trades" rows={worst} />}
+      {worst.length > 0
+        ? <PnlList title="Worst trades" rows={worst} />
+        : <p className="footnote">Coingecko returns this wallet’s 100 coins with the most realized profit, so losing trades may not show here.</p>}
+      {offBook && (
+        <p className="footnote">
+          Coingecko also reports {signedUsd(cgUnrealized)} unrealized across coins this wallet no longer holds, such as tokens sent out or no longer priced. Koku leaves that out.
+        </p>
+      )}
     </section>
   );
 }

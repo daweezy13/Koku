@@ -7,16 +7,22 @@ import Dashboard, { TABS, type TabId } from './components/Dashboard';
 import { Logo } from './components/Logo';
 import { useKoku } from './lib/useKoku';
 import { WINDOWS, type WindowDays } from './lib/benchmarks';
-import { disconnectWallet, isSolanaAddress } from './lib/wallet';
+import { DEMO_ADDRESS, disconnectWallet, isSolanaAddress } from './lib/wallet';
+import { canOpen, signOut, useSignIn, useVerified } from './lib/auth';
+import { PhantomGlyph } from './components/icons';
 import { shortAddress } from './lib/format';
 
-function readUrl(): { address: string | null; days: WindowDays; tab: TabId } {
+function readUrl(): { address: string | null; blocked: boolean; days: WindowDays; tab: TabId } {
   const p = new URLSearchParams(window.location.search);
-  const a = p.get('address');
+  const raw = p.get('address');
+  const valid = raw && isSolanaAddress(raw) ? raw : null;
+  // Only the demo wallet and wallets signed in on this device open from a link.
+  const a = valid && canOpen(valid) ? valid : null;
   const d = Number(p.get('days'));
   const t = p.get('tab');
   return {
-    address: a && isSolanaAddress(a) ? a : null,
+    address: a,
+    blocked: Boolean(valid && !a),
     days: (WINDOWS.find((w) => w.days === d)?.days ?? 90) as WindowDays,
     tab: (TABS.find((x) => x.id === t)?.id ?? 'overview') as TabId,
   };
@@ -31,6 +37,8 @@ export default function App() {
   const [profile, setProfile] = useProfile();
   const [tour, setTour] = useState<{ step: number; prefill: string | null } | null>(null);
   const [editing, setEditing] = useState(false);
+  const [notice, setNotice] = useState<string | null>(initial.blocked ? 'Sign in with that wallet to open it. Koku only opens wallets you’ve proved are yours.' : null);
+  const verified = useVerified();
   // First visit: a small invite to the tour, never a pop-up over the page.
   const [invite, setInvite] = useState(false);
   useEffect(() => {
@@ -61,12 +69,19 @@ export default function App() {
   };
   const startTour = (step = 0, prefill: string | null = null) => { setInvite(false); setTour({ step, prefill }); };
   const saved = address ? profile?.wallets.find((w) => w.address === address) : undefined;
-  const saveCurrent = () => {
-    if (!address) return;
-    if (profile) setProfile(addWallet(profile, address));
-    else startTour(3, address);
+  // Signing in saves the wallet: straight into the profile, or into a new one.
+  const signedIn = (a: string) => {
+    setNotice(null);
+    open(a);
+    if (profile) setProfile(addWallet(profile, a, profile.wallets.length ? undefined : 'Main wallet'));
+    else startTour(3, a);
   };
+  const signIn = useSignIn(signedIn);
+  const guardedOpen = (a: string, d?: WindowDays) => { if (canOpen(a)) open(a, d); else { setAddress(null); void signIn.run(a); } };
   const reset = () => { void disconnectWallet(); setAddress(null); setTab('overview'); };
+  const leave = () => { signOut(); setNotice(null); reset(); };
+  const isDemo = address === DEMO_ADDRESS && !verified.some((v) => v.address === address);
+  const toast = notice ?? signIn.error;
 
   return (
     <div className="app">
@@ -77,36 +92,43 @@ export default function App() {
         </button>
         <div className="who">
           {address && <WalletPill address={address} label={saved?.label} />}
-          {address && !saved && (
-            <button className="btn btn-quiet sm save-btn" onClick={saveCurrent} title="Save this wallet to your profile">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z" /></svg>
-              Save
+          {address && isDemo && (
+            <button className="btn btn-primary sm" onClick={() => void signIn.run()} disabled={signIn.busy}>
+              <PhantomGlyph /> {signIn.busy ? 'Check your wallet…' : 'Sign in with yours'}
             </button>
           )}
           {address && <button className="btn btn-quiet sm" onClick={reset}>Change wallet</button>}
           {profile
-            ? <ProfileMenu profile={profile} current={address} onOpen={(a) => open(a)} onEdit={() => setEditing(true)} onTour={() => startTour(0)} />
-            : <button className="btn btn-ghost sm" onClick={() => startTour(3, address)}>Create profile</button>}
+            ? <ProfileMenu profile={profile} current={address} onOpen={(a) => guardedOpen(a)} onEdit={() => setEditing(true)} onTour={() => startTour(0)} onSignOut={leave} />
+            : address && !isDemo && <button className="btn btn-ghost sm" onClick={() => startTour(3, address)}>Create profile</button>}
         </div>
       </header>
 
       <main>
         {address
           ? <Dashboard address={address} days={days} onDays={setDays} tab={tab} onTab={setTab} state={state} />
-          : <Landing onAddress={(a) => open(a)} onTour={() => startTour(0)} profile={profile} />}
+          : <Landing onOpen={guardedOpen} onDemo={() => open(DEMO_ADDRESS)} onSignIn={() => void signIn.run()} busy={signIn.busy} onTour={() => startTour(0)} profile={profile} />}
       </main>
 
-      {invite && !address && (
+      {toast && (
+        <aside className="invite notice" role="alert">
+          <div className="invite-copy"><b>Sign-in needed</b><span>{toast}</span></div>
+          <button className="icon-btn" onClick={() => { setNotice(null); signIn.clear(); }} aria-label="Dismiss">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </aside>
+      )}
+      {invite && !address && !toast && (
         <aside className="invite" role="status">
-          <div className="invite-copy"><b>New to Koku?</b><span>Four quick screens on what it shows and how to save your wallets.</span></div>
+          <div className="invite-copy"><b>New to Koku?</b><span>Four quick screens on what it shows and how signing in works.</span></div>
           <button className="btn btn-primary sm" onClick={() => startTour(0)}>Take the tour</button>
           <button className="icon-btn" onClick={() => { setInvite(false); markTourSeen(); }} aria-label="Dismiss">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         </aside>
       )}
-      {tour && <Onboarding start={tour.step} prefill={tour.prefill} onClose={() => setTour(null)} onOpen={(a, d) => { setTour(null); open(a, d); }} />}
-      {editing && <ProfileSheet onClose={() => setEditing(false)} onOpen={(a, d) => { setEditing(false); open(a, d); }} />}
+      {tour && <Onboarding start={tour.step} prefill={tour.prefill} onClose={() => setTour(null)} onOpen={(a, d) => { setTour(null); guardedOpen(a, d); }} />}
+      {editing && <ProfileSheet onClose={() => setEditing(false)} onOpen={(a, d) => { setEditing(false); guardedOpen(a, d); }} />}
 
       <footer className="footer">
         <a className="attribution" href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer">

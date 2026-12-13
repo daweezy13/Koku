@@ -1,6 +1,7 @@
 // Minimal Phantom (and other injected Solana wallets that follow the same
-// interface) connection. Read-only: Koku only asks for the public key and
-// never requests a signature or a transaction.
+// interface) connection. Koku asks for the public key and, to sign in, one
+// signature over a plain-text message (see auth.ts). It never requests a
+// transaction.
 
 interface InjectedSolana {
   isPhantom?: boolean;

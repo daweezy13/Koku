@@ -283,20 +283,34 @@ function Overview({ address, state, windowLong, days, summary, regretLoading, ri
   const bestRank = [...rivals.ranks].filter((r) => r.inTop)
     .sort((a, b) => (a.profitRank ?? 99) - (b.profitRank ?? 99))[0];
 
+  const changes = portfolio?.holdings ?? [];
+  let dayDelta = 0;
+  let dayBase = 0;
+  for (const h of holdings) {
+    const c = changes.find((x) => x.key === h.key)?.change24hPct;
+    if (c === null || c === undefined || !Number.isFinite(c) || !h.valueUsd) continue;
+    const before = h.valueUsd / (1 + c / 100);
+    dayDelta += h.valueUsd - before;
+    dayBase += before;
+  }
+  const dayPct = dayBase > 0 ? (dayDelta / dayBase) * 100 : null;
+
   return (
     <div className="stack">
-      <section className="hero-card">
-        <div className="hero-top">
-          <div>
-            <p className="eyebrow">Portfolio value · {shortAddress(address)}</p>
-            <div className="networth">{value === null ? '–' : usd(value)}</div>
-          </div>
-        </div>
-        {holdings.length === 0
-          ? <p className="verdict-sub">This wallet holds no priced tokens on Solana worth over $1 right now. Its trading history is still in Exits and Leaderboard.</p>
-          : analysis ? <Verdict analysis={analysis} windowLong={windowLong} /> : <Loading label="Lining up the price history" inline />}
-        {analysis && <ShareButton analysis={analysis} days={days} windowLong={windowLong} summary={summary} />}
-      </section>
+      <div className="overview-top">
+        <section className="hero-card">
+          <p className="eyebrow">Portfolio value · {shortAddress(address)}</p>
+          <div className="networth big">{value === null ? '–' : usd(value)}</div>
+          {dayPct !== null && (
+            <p className="day-change"><span className={tone(dayDelta)}>{dayDelta >= 0 ? '+' : '−'}{usd(Math.abs(dayDelta))} ({pct(dayPct)})</span> in the last 24 hours</p>
+          )}
+          {holdings.length === 0
+            ? <p className="verdict-sub">This wallet holds no priced tokens on Solana worth over $1 right now. Its trading history is still in Exits and Leaderboard.</p>
+            : analysis ? <Verdict analysis={analysis} windowLong={windowLong} /> : <Loading label="Lining up the price history" inline />}
+          {analysis && <ShareButton analysis={analysis} days={days} windowLong={windowLong} summary={summary} />}
+        </section>
+        {holdings.length > 0 && <TopHoldings state={state} onAll={() => onTab('holdings')} />}
+      </div>
 
       {analysis && (
         <section className="scoreboard">
@@ -345,6 +359,30 @@ function Overview({ address, state, windowLong, days, summary, regretLoading, ri
         </div>
       </section>
     </div>
+  );
+}
+
+function TopHoldings({ state, onAll }: { state: State; onAll: () => void }) {
+  const total = state.holdings.reduce((a, h) => a + (h.valueUsd ?? 0), 0);
+  const top = state.holdings.slice(0, 5);
+  return (
+    <section className="card top-holdings">
+      <CardHead title="Top holdings" note={`${state.holdings.length} token${state.holdings.length === 1 ? '' : 's'}`} />
+      <ul>
+        {top.map((h, i) => {
+          const share = total > 0 ? ((h.valueUsd ?? 0) / total) * 100 : 0;
+          const change = state.portfolio?.holdings.find((x) => x.key === h.key)?.change24hPct ?? null;
+          return (
+            <li key={h.key}>
+              <i className="swatch" style={{ background: SLICE_COLORS[i] }} />
+              <div className="th-name"><b>{h.symbol}</b><span className="th-bar"><span className="grow" style={{ width: `${share}%`, background: SLICE_COLORS[i], animationDelay: `${i * 50}ms` }} /></span></div>
+              <div className="th-val"><b>{usd(h.valueUsd, { compact: true })}</b><span className={tone(change)}>{pct(change)}</span></div>
+            </li>
+          );
+        })}
+      </ul>
+      <button className="link-btn tight th-all" onClick={onAll}>See all holdings and PnL <Arrow /></button>
+    </section>
   );
 }
 

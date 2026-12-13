@@ -5,7 +5,9 @@ import { PhantomGlyph } from './icons';
 import { LogoMark } from './Logo';
 import { BENCHMARKS, WINDOWS, type WindowDays } from '../lib/benchmarks';
 import { addWallet, markTourSeen, useProfile, type Profile } from '../lib/profile';
-import { connectWallet, DEMO_ADDRESS, isSolanaAddress } from '../lib/wallet';
+import { DEMO_ADDRESS, isSolanaAddress } from '../lib/wallet';
+import { signInWithWallet } from '../lib/auth';
+import { shortAddress } from '../lib/format';
 
 const STEPS = [
   {
@@ -110,7 +112,7 @@ function ProfileStep({ profile, prefill, onDone }: { profile: Profile | null; pr
 
   const phantom = async () => {
     setError(null); setBusy(true);
-    try { setAddress(await connectWallet()); } catch (e) { setError(e instanceof Error ? e.message : 'Could not connect the wallet.'); } finally { setBusy(false); }
+    try { setAddress(await signInWithWallet()); } catch (e) { setError(e instanceof Error ? e.message : 'Could not sign in.'); } finally { setBusy(false); }
   };
 
   const submit = (e: FormEvent) => {
@@ -129,18 +131,20 @@ function ProfileStep({ profile, prefill, onDone }: { profile: Profile | null; pr
       <div className="tour-copy">
         <p className="eyebrow">04 · Your profile</p>
         <h2>Make it <em>yours</em>.</h2>
-        <p>Save a name and your wallets so Koku opens straight to them next time. It stays in this browser: no account, no password, no email.</p>
+        <p>Save a name, your signed-in wallets and a default window, so Koku opens straight to them next time. It stays in this browser: no password, no email.</p>
       </div>
       <label className="field">
         <span>What should we call you?</span>
         <input value={name} onChange={(e) => { setName(e.target.value); setError(null); }} placeholder="Your name or handle" maxLength={40} autoComplete="nickname" data-autofocus />
       </label>
-      <label className="field">
-        <span>Your first wallet <small>optional</small></span>
-        <input value={address} onChange={(e) => { setAddress(e.target.value); setError(null); }} placeholder="Paste a Solana address" spellCheck={false} autoComplete="off" className="mono" />
-      </label>
+      <div className="field">
+        <span>Your wallet <small>optional</small></span>
+        {address
+          ? <p className="signed-wallet mono"><i />{address === DEMO_ADDRESS ? 'Demo wallet' : 'Signed in'} · {shortAddress(address)}</p>
+          : <p className="field-hint">Sign in with your wallet to save it. One free signature, no transaction.</p>}
+      </div>
       <div className="field-actions">
-        <button type="button" className="link-btn tight" onClick={phantom} disabled={busy}><PhantomGlyph /> {busy ? 'Connecting…' : 'Use Phantom'}</button>
+        <button type="button" className="link-btn tight" onClick={phantom} disabled={busy}><PhantomGlyph /> {busy ? 'Check your wallet…' : address && address !== DEMO_ADDRESS ? 'Sign in with another' : 'Sign in with your wallet'}</button>
         <button type="button" className="link-btn tight" onClick={() => { setAddress(DEMO_ADDRESS); setError(null); }}>Use the demo wallet</button>
       </div>
       <div className="field">

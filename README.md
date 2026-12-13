@@ -33,7 +33,7 @@ _Add 2–4 screenshots or GIFs to `docs/` and link them here._
 
 ## How it works
 
-1. Connect Phantom (read only, nothing is signed) or paste any Solana address.
+1. Sign in with Phantom (one free message signature, no transaction) or try the demo wallet.
 2. The server route `/api/portfolio` pulls the wallet's token balances and onchain PnL from Coingecko.
 3. `/api/history` pulls daily prices for the top holdings and the three benchmarks.
 4. The browser replays the portfolio over the chosen window and compares it, rebased to 100, with each benchmark.
@@ -70,14 +70,14 @@ Responses are cached in memory and at the edge (60 seconds for balances, 10 to 3
 ## How Solana is used
 
 - The portfolio is read **onchain** from a Solana wallet address.
-- Users can **connect a Solana wallet** (Phantom or any injected wallet) to load their own address. The connection is read only: Koku never asks to sign or send anything.
+- Users **sign in with their Solana wallet** (Phantom or any injected wallet) by signing a short plain-text message in the Sign-In With Solana style. Koku checks the ed25519 signature in the browser against the wallet's public key, so only a wallet you can sign for opens. Signing is free: no transaction, nothing moves. Signed-in wallets are remembered in this browser only.
 - Every holding is a Solana asset, identified by its SPL mint.
 - The paper hands report and the ladders are built from the wallet's own onchain swaps on Solana DEXes, priced at the pools they traded in.
 - The trader ranking compares the wallet with other Solana wallets trading the same SPL tokens.
 
 ## What's new since Dec 1
 
-Everything in this repository was written during the hackathon, starting Dec 12 2026: the Coingecko data layer, the portfolio replay and risk analytics, the benchmark race, the paper hands report and exit ladders, the top trader ranking, the wallet comparison, the share card and the whole interface.
+Everything in this repository was written during the hackathon, starting Dec 12 2026: the Coingecko data layer, the portfolio replay and risk analytics, the benchmark race, the paper hands report and exit ladders, the top trader ranking, the wallet comparison, wallet sign-in, the share card and the whole interface.
 
 ## Run it locally
 

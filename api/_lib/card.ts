@@ -107,7 +107,7 @@ export function cardTree(c: CardInput, host: string): El {
   });
 
   const ph = c.paperHandsUsd;
-  const strip = ph === null ? null : div(
+  const strip = ph === null || Math.abs(ph) < 1 ? null : div(
     {
       marginTop: 18,
       padding: '12px 24px',
@@ -121,7 +121,7 @@ export function cardTree(c: CardInput, host: string): El {
     },
     [
       div({}, ph > 0 ? 'Paper hands tax (selling too early)' : 'Good exits saved'),
-      div({ fontSize: 32, color: ph > 0 ? DOWN : UP }, compactUsd(ph)),
+      div({ fontSize: 32, color: ph > 0 ? DOWN : UP }, compactUsd(Math.abs(ph))),
     ],
   );
 

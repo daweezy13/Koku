@@ -8,8 +8,8 @@ import { cg, CoingeckoError, json, pool, SOLANA_ADDRESS } from './_lib/coingecko
 export const config = { runtime: 'edge' };
 
 const WINDOW_DAYS = 180;
-const STEP_DAYS = 29; // the trades endpoint takes at most 30 days per request
-const MAX_PAGES_PER_STEP = 3;
+const STEP_DAYS = 15; // the trades endpoint takes at most 30 days per request
+const MAX_PAGES_PER_STEP = 2;
 const MAX_TOKENS = 12;
 
 // Treated as cash: swapping into these is selling, swapping out of them is buying.
@@ -70,7 +70,16 @@ const n = (s: string | null | undefined) => {
 };
 const day = (d: Date) => d.toISOString().slice(0, 10);
 
-async function fetchTrades(address: string): Promise<{ trades: TradesResponse['data']; partial: boolean }> {
+interface Fetched {
+  trades: TradesResponse['data'];
+  partial: boolean;
+  /** Seconds of the window the fetched trades actually span. */
+  coveredSeconds: number;
+  /** Windows whose trades didn't all fit, with the span that did. */
+  sampled: { from: string; to: string; firstTrade: number; lastTrade: number }[];
+}
+
+async function fetchTrades(address: string): Promise<Fetched> {
   const now = Date.now();
   const windows: { from: string; to: string }[] = [];
   for (let back = 0; back < WINDOW_DAYS; back += STEP_DAYS) {
@@ -79,9 +88,12 @@ async function fetchTrades(address: string): Promise<{ trades: TradesResponse['d
     windows.push({ from: day(from), to: back === 0 ? to.toISOString().slice(0, 16) : day(to) });
   }
   let partial = false;
+  let coveredSeconds = 0;
+  const sampled: Fetched['sampled'] = [];
   const pages = await pool(windows, 3, async (w) => {
     const out: TradesResponse['data'] = [];
     let cursor: string | null = null;
+    let cut = false;
     for (let page = 0; page < MAX_PAGES_PER_STEP; page++) {
       const params: Record<string, string | number> = { from: w.from, to: w.to, per_page: 300 };
       if (cursor) params.cursor = cursor;
@@ -89,7 +101,20 @@ async function fetchTrades(address: string): Promise<{ trades: TradesResponse['d
       out.push(...body.data);
       cursor = body.meta?.next_cursor ?? null;
       if (!cursor) break;
-      if (page === MAX_PAGES_PER_STEP - 1) partial = true;
+      if (page === MAX_PAGES_PER_STEP - 1) cut = true;
+    }
+    const ts = out.map((t) => Date.parse(t.attributes.block_timestamp) / 1000).filter(Number.isFinite);
+    const windowSec = (Date.parse(w.to.length > 10 ? w.to + ':00Z' : w.to + 'T00:00:00Z') - Date.parse(w.from + 'T00:00:00Z')) / 1000;
+    if (cut && ts.length) {
+      partial = true;
+      const first = Math.min(...ts);
+      const last = Math.max(...ts);
+      // Trades come newest first, so a cut window covers from its oldest fetched trade to its end.
+      const end = Date.parse(w.to.length > 10 ? w.to + ':00Z' : w.to + 'T00:00:00Z') / 1000;
+      coveredSeconds += Math.max(0, end - first);
+      sampled.push({ from: w.from, to: w.to, firstTrade: first, lastTrade: last });
+    } else {
+      coveredSeconds += Math.max(0, windowSec);
     }
     return out;
   });
@@ -100,7 +125,7 @@ async function fetchTrades(address: string): Promise<{ trades: TradesResponse['d
     seen.add(k);
     return true;
   });
-  return { trades, partial };
+  return { trades, partial, coveredSeconds, sampled };
 }
 
 export default async function handler(req: Request): Promise<Response> {
@@ -108,7 +133,7 @@ export default async function handler(req: Request): Promise<Response> {
   if (!SOLANA_ADDRESS.test(address)) return json({ error: 'That is not a Solana address.' }, 400);
 
   try {
-    const { trades, partial } = await fetchTrades(address);
+    const { trades, partial, coveredSeconds, sampled } = await fetchTrades(address);
 
     const byMint = new Map<string, Acc>();
     const acc = (mint: string) => {
@@ -187,6 +212,8 @@ export default async function handler(req: Request): Promise<Response> {
       windowDays: WINDOW_DAYS,
       tradeCount: trades.length,
       partial,
+      coveredDays: Math.round((coveredSeconds / 86400) * 10) / 10,
+      sampled,
       tokens,
       errors,
       fetchedAt: new Date().toISOString(),

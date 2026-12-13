@@ -33,7 +33,7 @@ interface Props {
 export default function Dashboard({ address, days, onDays, tab, onTab, state }: Props) {
   const { status, error, portfolio, holdings, analysis, historyLoading, concentration } = state;
   const regret = useRegret(status === 'ready' ? address : null);
-  const summary = useRegretSummary(regret.data);
+  const summary = useRegretSummary(regret.data, portfolio?.holdings);
   const rivals = useRivals(address, portfolio);
 
   const go = useCallback((t: TabId) => {

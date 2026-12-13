@@ -17,7 +17,12 @@ export default function CoinChart({ tok }: { tok: RegretToken }) {
   const buys: Point[] = tok.buys.filter((f) => inRange(f.t)).map((f) => ({ t: f.t * 1000, buy: f.priceUsd, usd: f.usd }));
   // One sorted array: the close line skips the trade rows, the trade lines draw only dots.
   const rows: Point[] = [...line, ...buys, ...sells].sort((a, b) => a.t - b.t);
-  const peak = line.reduce((a, p) => (p.close > a.close ? p : a), line[0]);
+  // Match the "At the top" column: the highest daily high from the day after the first sale.
+  const firstSale = tok.sells.length ? (Math.floor(tok.sells[0].t / 86400) + 1) * 86400 : null;
+  const after = firstSale === null ? [] : tok.series.filter(([t]) => t >= firstSale);
+  const peak = after.length
+    ? after.reduce((a, [t, high]) => (high > a.high ? { t: t * 1000, high } : a), { t: after[0][0] * 1000, high: after[0][1] })
+    : null;
 
   return (
     <div className="coin-chart">
@@ -25,14 +30,14 @@ export default function CoinChart({ tok }: { tok: RegretToken }) {
         <span className="legend-item static"><i style={{ background: 'rgba(255,255,255,0.7)' }} />{tok.symbol} daily close</span>
         {buys.length > 0 && <span className="legend-item static"><i className="pt" style={{ background: 'var(--up)' }} />Your buys</span>}
         {sells.length > 0 && <span className="legend-item static"><i className="pt" style={{ background: 'var(--down)' }} />Your sells</span>}
-        <span className="legend-note">Peak {price(peak.close)} on {fmtDay(peak.t)}</span>
+        {peak && <span className="legend-note">High after you sold: {price(peak.high)} on {fmtDay(peak.t)}</span>}
       </div>
       <ResponsiveContainer width="100%" height={220}>
         <ComposedChart data={rows} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
           <CartesianGrid stroke="rgba(255,255,255,0.05)" vertical={false} />
           <XAxis dataKey="t" type="number" domain={[t0, t1]} tickFormatter={fmtDay} tick={{ fill: 'var(--text-3)', fontSize: 11 }} axisLine={false} tickLine={false} minTickGap={40} />
           <YAxis domain={['auto', 'auto']} tickFormatter={(v: number) => price(v)} tick={{ fill: 'var(--text-3)', fontSize: 11, fontFamily: 'var(--mono)' }} axisLine={false} tickLine={false} width={70} />
-          <ReferenceLine x={peak.t} stroke="rgba(255,255,255,0.18)" strokeDasharray="3 4" />
+          {peak && <ReferenceLine x={peak.t} stroke="rgba(255,255,255,0.18)" strokeDasharray="3 4" />}
           <Tooltip content={<CoinTip symbol={tok.symbol} />} cursor={{ stroke: 'rgba(255,255,255,0.15)' }} />
           <Line type="monotone" dataKey="close" stroke="rgba(255,255,255,0.75)" strokeWidth={1.6} dot={false} connectNulls animationDuration={700} />
           {buys.length > 0 && <Line dataKey="buy" stroke="none" dot={<Dot fill="var(--up)" />} activeDot={false} isAnimationActive={false} legendType="none" />}

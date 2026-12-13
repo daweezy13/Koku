@@ -11,9 +11,21 @@ interface Props {
   holdings: ApiHolding[];
 }
 
-export function useRegretSummary(data: ApiRegret | null): RegretSummary | null {
-  return useMemo(() => (data ? summarize(data.tokens) : null), [data]);
+/**
+ * When the trade feed is only a sample (a very busy wallet), a sell whose buy
+ * fell outside the sample is capped at what the sample bought plus what is
+ * held today, so it isn't counted as a big exit.
+ */
+export function useRegretSummary(data: ApiRegret | null, holdings: ApiHolding[] = []): RegretSummary | null {
+  return useMemo(() => {
+    if (!data) return null;
+    const heldNow = new Map(holdings.map((h) => [h.mint, h.amount]));
+    return summarize(data.tokens, { capped: data.partial, heldNow });
+  }, [data, holdings]);
 }
+
+const LADDER_ROWS = 6;
+const SALE_ROWS = 12;
 
 export default function PaperHands({ regret, summary, holdings }: Props) {
   const [ladderId, setLadderId] = useState(LADDERS[1].id);
@@ -28,7 +40,7 @@ export default function PaperHands({ regret, summary, holdings }: Props) {
       .map((t) => ladder(t, rungs, heldNow.get(t.mint) ?? 0))
       .filter((x): x is NonNullable<typeof x> => x !== null)
       .sort((a, b) => Math.abs(b.edgeUsd) - Math.abs(a.edgeUsd))
-      .slice(0, 6),
+      .slice(0, LADDER_ROWS),
     [tokens, rungs, heldNow],
   );
   const ladderTotal = ladders.reduce((s, l) => s + l.edgeUsd, 0);
@@ -58,18 +70,26 @@ export default function PaperHands({ regret, summary, holdings }: Props) {
   }
 
   const net = summary.costUsd - summary.savedUsd;
+  const months = Math.round(regret.data.windowDays / 30);
+  const covered = regret.data.coveredDays;
+  const thin = regret.data.partial && covered !== undefined && covered < regret.data.windowDays * 0.5;
+  const coverage = covered === undefined
+    ? null
+    : covered >= 2 ? `${Math.round(covered)} days` : `${Math.max(1, Math.round(covered * 24))} hours`;
   return (
     <section className="card paper">
       <div className="paper-hero">
         <div>
-          <p className="eyebrow">Last {Math.round(regret.data.windowDays / 30)} months · {regret.data.tradeCount} swaps</p>
+          <p className="eyebrow">
+            Last {months} months · {regret.data.tradeCount.toLocaleString('en-US')} swaps{regret.data.partial ? ' sampled' : ''}
+          </p>
           <h2 className="display paper-line">
             {net >= 0
               ? <>Selling early cost you <span className="down">{usd(net, { compact: true })}</span>.</>
               : <>Your exits saved you <span className="up">{usd(-net, { compact: true })}</span>.</>}
           </h2>
           <p className="verdict-sub">
-            {summary.earlyCount} sold too early, {summary.goodCount} timed well.
+            {summary.earlyCount} sold too early, {summary.goodCount} timed well{summary.noPriceCount ? `, ${summary.noPriceCount} with no price today` : ''}.
             {summary.topMissedUsd > 0 && <> Selling each at its later top would have added <b>{usd(summary.topMissedUsd, { compact: true })}</b>.</>}
           </p>
         </div>
@@ -78,15 +98,24 @@ export default function PaperHands({ regret, summary, holdings }: Props) {
         </div>
       </div>
 
+      {thin && (
+        <p className="sample-note">
+          This wallet swaps thousands of times a month, more than Coingecko’s trade feed returns in one read. These figures come from its
+          latest {regret.data.tradeCount.toLocaleString('en-US')} swaps, which span about {coverage} of the {months} months, so treat them as a sample.
+          Same-day buy-and-sell round trips are netted out.
+        </p>
+      )}
+
       {summary.verdicts.length > 0 && (
         <div className="sales">
           <p className="sales-hint">Tap a coin to see its price with your buys and sells.</p>
           <div className="sale head">
             <span>Coin</span><span>Price since</span><span>Sold for</span><span>Worth today</span><span>At the top</span><span />
           </div>
-          {summary.verdicts.slice(0, 8).map((v) => {
+          {summary.verdicts.slice(0, SALE_ROWS).map((v) => {
             const tok = byMint.get(v.mint)!;
             const early = (v.holdDeltaUsd ?? 0) > 0;
+            const unpriced = v.holdDeltaUsd === null;
             const open = openMint === v.mint;
             const avgSell = v.soldAmount > 0 ? v.proceedsUsd / v.soldAmount : null;
             return (
@@ -95,15 +124,19 @@ export default function PaperHands({ regret, summary, holdings }: Props) {
                   <span className="sym" title={v.name}><Caret open={open} />{v.symbol}</span>
                   <Spark tok={tok} />
                   <span className="num">{usd(v.proceedsUsd, { compact: true })}</span>
-                  <span className={`num ${early ? 'down' : 'up'}`}>{usd(v.ifHeldUsd, { compact: true })}</span>
+                  <span className={`num ${unpriced ? 'muted' : early ? 'down' : 'up'}`}>{usd(v.ifHeldUsd, { compact: true })}</span>
                   <span className="num muted">{usd(v.atTopUsd, { compact: true })}</span>
-                  <span className={`tag ${early ? 'tag-early' : 'tag-good'}`}>{early ? 'Sold early' : 'Good exit'}</span>
+                  {unpriced
+                    ? <span className="tag">No price</span>
+                    : <span className={`tag ${early ? 'tag-early' : 'tag-good'}`}>{early ? 'Sold early' : 'Good exit'}</span>}
                 </button>
                 {open && (
                   <div className="sale-detail">
                     <p className="sale-summary">
-                      You sold {v.symbol} at an average of <b>{price(avgSell)}</b>. It trades at <b>{price(tok.priceNow)}</b> now,
-                      so holding would be worth <b className={early ? 'down' : 'up'}>{usd(Math.abs(v.holdDeltaUsd ?? 0), { compact: true })}</b> {early ? 'more' : 'less'} than you got.
+                      {unpriced
+                        ? <>You sold {v.symbol} at an average of <b>{price(avgSell)}</b>. Coingecko has no recent price for it, so it isn’t in the totals.</>
+                        : <>You sold {v.symbol} at an average of <b>{price(avgSell)}</b>. Its last daily close was <b>{price(tok.priceNow)}</b>,
+                          so holding would be worth <b className={early ? 'down' : 'up'}>{usd(Math.abs(v.holdDeltaUsd ?? 0), { compact: true })}</b> {early ? 'more' : 'less'} than you got.</>}
                     </p>
                     <CoinChart tok={tok} />
                   </div>
@@ -119,7 +152,7 @@ export default function PaperHands({ regret, summary, holdings }: Props) {
           <div className="ladder-head">
             <div>
               <h3>What if you’d laddered out?</h3>
-              <p className="muted">Sell a quarter at each multiple of your entry price, hold the last quarter.</p>
+              <p className="muted">For your {ladders.length} biggest buys: sell a quarter at each multiple of your average entry, hold the last quarter. Compared with what you did with the same tokens.</p>
             </div>
             <div className="pills" role="tablist" aria-label="Exit ladder">
               {LADDERS.map((l) => (
@@ -130,7 +163,7 @@ export default function PaperHands({ regret, summary, holdings }: Props) {
             </div>
           </div>
           <p className="ladder-total">
-            This ladder would have left you <b className={ladderTotal >= 0 ? 'up' : 'down'}>{usd(Math.abs(ladderTotal), { compact: true })}</b> {ladderTotal >= 0 ? 'better off' : 'worse off'} than what you actually did.
+            Across these {ladders.length} coins, this ladder would have left you <b className={ladderTotal >= 0 ? 'up' : 'down'}>{usd(Math.abs(ladderTotal), { compact: true })}</b> {ladderTotal >= 0 ? 'better off' : 'worse off'} than what you actually did.
           </p>
           <div className="rungs">
             {ladders.map((l) => (
@@ -146,7 +179,10 @@ export default function PaperHands({ regret, summary, holdings }: Props) {
           </div>
         </div>
       )}
-      {regret.data.partial && <p className="footnote">Busy wallet: this covers the most recent swaps in each month, not every one.</p>}
+      <p className="footnote">
+        Worth today uses each coin’s last daily close. At the top uses the highest daily price from the day after each sale.
+        {regret.data.partial && !thin && ' Busy wallet: this covers the most recent swaps in each half-month, not every one.'}
+      </p>
     </section>
   );
 }

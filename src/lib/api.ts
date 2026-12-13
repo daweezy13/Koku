@@ -56,6 +56,9 @@ export interface ApiRegret {
   windowDays: number;
   tradeCount: number;
   partial: boolean;
+  /** Days of the window the fetched trades span; less than windowDays when the wallet is too busy to read in full. */
+  coveredDays?: number;
+  sampled?: { from: string; to: string; firstTrade: number; lastTrade: number }[];
   tokens: import('./regret').RegretToken[];
   errors: Record<string, string>;
   fetchedAt: string;

@@ -65,28 +65,88 @@ export interface LadderResult {
   peakMult: number;
 }
 
-/** Highest daily high strictly after a moment. */
+const DAY = 86400;
+const dayOf = (t: number) => Math.floor(t / DAY);
+
+/**
+ * Highest daily high from the day after a moment on. The sale's own day is
+ * left out, because its high may have come before the sale.
+ */
 export function peakAfter(series: [number, number, number][], t: number): number | null {
+  const from = (dayOf(t) + 1) * DAY;
   let max: number | null = null;
   for (const [ts, high] of series) {
-    // A daily candle that opens before t but closes after it still counts, so
-    // compare against the end of the candle's day.
-    if (ts + 86400 <= t) continue;
+    if (ts < from) continue;
     if (max === null || high > max) max = high;
   }
   return max;
 }
 
-export function saleVerdict(tok: RegretToken): SaleVerdict | null {
-  if (!tok.sells.length) return null;
-  const soldAmount = tok.sells.reduce((s, f) => s + f.amount, 0);
-  const proceedsUsd = tok.sells.reduce((s, f) => s + f.usd, 0);
+/**
+ * Nets buys against sells within each UTC day, so a bot's buy-and-sell round
+ * trips don't count as exits or entries. A day that sold more than it bought
+ * yields one net sell at that day's average sell price; a day that bought
+ * more yields one net buy at its average buy price.
+ */
+export function netFills(tok: Pick<RegretToken, 'buys' | 'sells'>): { buys: Fill[]; sells: Fill[] } {
+  const days = new Map<number, { b: Fill[]; s: Fill[] }>();
+  const at = (t: number) => {
+    const d = dayOf(t);
+    let x = days.get(d);
+    if (!x) days.set(d, (x = { b: [], s: [] }));
+    return x;
+  };
+  for (const f of tok.buys) at(f.t).b.push(f);
+  for (const f of tok.sells) at(f.t).s.push(f);
+  const buys: Fill[] = [];
+  const sells: Fill[] = [];
+  for (const d of [...days.keys()].sort((a, b) => a - b)) {
+    const { b, s } = days.get(d)!;
+    const bAmt = b.reduce((a, f) => a + f.amount, 0);
+    const sAmt = s.reduce((a, f) => a + f.amount, 0);
+    const net = sAmt - bAmt;
+    if (net > sAmt * 1e-6 && s.length) {
+      const px = s.reduce((a, f) => a + f.usd, 0) / sAmt;
+      sells.push({ t: s[s.length - 1].t, amount: net, priceUsd: px, usd: net * px, tx: s[s.length - 1].tx });
+    } else if (-net > bAmt * 1e-6 && b.length) {
+      const px = b.reduce((a, f) => a + f.usd, 0) / bAmt;
+      buys.push({ t: b[0].t, amount: -net, priceUsd: px, usd: -net * px, tx: b[0].tx });
+    }
+  }
+  return { buys, sells };
+}
+
+/**
+ * Caps net sells at what the wallet could have held from these swaps: net
+ * buys in the window plus what it holds today. Used when the trade feed is a
+ * sample, so a sell whose buy fell outside the sample isn't counted as an exit.
+ */
+export function capSells(sells: Fill[], boughtAmount: number, heldNow: number): Fill[] {
+  let room = boughtAmount + heldNow;
+  const out: Fill[] = [];
+  for (const f of sells) {
+    if (room <= 0) break;
+    const amount = Math.min(f.amount, room);
+    room -= amount;
+    out.push({ ...f, amount, usd: amount * f.priceUsd });
+  }
+  return out;
+}
+
+export function saleVerdict(tok: RegretToken, opts: { capped?: boolean; heldNow?: number } = {}): SaleVerdict | null {
+  const net = netFills(tok);
+  const bought = net.buys.reduce((s, f) => s + f.amount, 0);
+  const sells = opts.capped ? capSells(net.sells, bought, opts.heldNow ?? 0) : net.sells;
+  if (!sells.length) return null;
+  const soldAmount = sells.reduce((s, f) => s + f.amount, 0);
+  const proceedsUsd = sells.reduce((s, f) => s + f.usd, 0);
+  if (proceedsUsd < 1) return null;
   const ifHeldUsd = tok.priceNow !== null ? soldAmount * tok.priceNow : null;
 
   let atTopUsd: number | null = null;
   if (tok.series.length) {
     atTopUsd = 0;
-    for (const f of tok.sells) {
+    for (const f of sells) {
       const peak = peakAfter(tok.series, f.t);
       atTopUsd += f.amount * Math.max(peak ?? f.priceUsd, f.priceUsd);
     }
@@ -101,8 +161,8 @@ export function saleVerdict(tok: RegretToken): SaleVerdict | null {
     atTopUsd,
     holdDeltaUsd: ifHeldUsd !== null ? ifHeldUsd - proceedsUsd : null,
     topMissedUsd: atTopUsd !== null ? Math.max(0, atTopUsd - proceedsUsd) : null,
-    firstSale: tok.sells[0].t,
-    lastSale: tok.sells[tok.sells.length - 1].t,
+    firstSale: sells[0].t,
+    lastSale: sells[sells.length - 1].t,
   };
 }
 
@@ -110,20 +170,22 @@ export function saleVerdict(tok: RegretToken): SaleVerdict | null {
  * Exit ladder. Takes everything bought in the window at its average entry,
  * sells each rung's slice the first day the daily high reaches the rung's
  * price, and holds what is left at today's price. "Actual" is what you really
- * sold in the window plus what you still hold of the token today.
+ * did with the same number of tokens: your sells after the first buy, up to
+ * the amount bought, plus what you still hold of them today.
  */
 export function ladder(tok: RegretToken, rungs: Rung[], heldNowAmount: number): LadderResult | null {
-  if (!tok.buys.length || !tok.series.length || tok.priceNow === null) return null;
-  const boughtAmount = tok.buys.reduce((s, f) => s + f.amount, 0);
-  const boughtUsd = tok.buys.reduce((s, f) => s + f.usd, 0);
-  if (boughtAmount <= 0) return null;
+  const net = netFills(tok);
+  if (!net.buys.length || !tok.series.length || tok.priceNow === null) return null;
+  const boughtAmount = net.buys.reduce((s, f) => s + f.amount, 0);
+  const boughtUsd = net.buys.reduce((s, f) => s + f.usd, 0);
+  if (boughtAmount <= 0 || boughtUsd < 1) return null;
   const entryUsd = boughtUsd / boughtAmount;
-  const start = tok.buys[0].t;
+  const start = net.buys[0].t;
 
   const hits = rungs.map((r) => ({ mult: r.mult, at: null as number | null }));
   let peak = 0;
   for (const [ts, high] of tok.series) {
-    if (ts + 86400 <= start) continue;
+    if (ts < dayOf(start) * DAY) continue;
     peak = Math.max(peak, high);
     rungs.forEach((r, i) => {
       if (hits[i].at === null && high >= r.mult * entryUsd) hits[i].at = ts;
@@ -140,8 +202,12 @@ export function ladder(tok: RegretToken, rungs: Rung[], heldNowAmount: number): 
   });
   ladderUsd += (boughtAmount - sold) * tok.priceNow;
 
-  const soldInWindow = tok.sells.filter((f) => f.t >= start).reduce((s, f) => s + f.usd, 0);
-  const actualUsd = soldInWindow + heldNowAmount * tok.priceNow;
+  // What you actually did with the same tokens: the first boughtAmount of
+  // your net sells after the first buy, then what you still hold of them.
+  const after = capSells(net.sells.filter((f) => f.t >= start), boughtAmount, 0);
+  const soldAmt = after.reduce((s, f) => s + f.amount, 0);
+  const keptAmt = Math.min(heldNowAmount, Math.max(0, boughtAmount - soldAmt));
+  const actualUsd = after.reduce((s, f) => s + f.usd, 0) + keptAmt * tok.priceNow;
 
   return {
     mint: tok.mint,
@@ -164,11 +230,15 @@ export interface RegretSummary {
   proceedsUsd: number;
   earlyCount: number;
   goodCount: number;
+  noPriceCount: number;
 }
 
-export function summarize(tokens: RegretToken[]): RegretSummary {
+export function summarize(
+  tokens: RegretToken[],
+  opts: { capped?: boolean; heldNow?: Map<string, number> } = {},
+): RegretSummary {
   const verdicts = tokens
-    .map(saleVerdict)
+    .map((t) => saleVerdict(t, { capped: opts.capped, heldNow: opts.heldNow?.get(t.mint) ?? 0 }))
     .filter((v): v is SaleVerdict => v !== null)
     .sort((a, b) => Math.abs(b.holdDeltaUsd ?? 0) - Math.abs(a.holdDeltaUsd ?? 0));
   let costUsd = 0;
@@ -177,10 +247,14 @@ export function summarize(tokens: RegretToken[]): RegretSummary {
   let proceedsUsd = 0;
   let earlyCount = 0;
   let goodCount = 0;
+  let noPriceCount = 0;
   for (const v of verdicts) {
     proceedsUsd += v.proceedsUsd;
     topMissedUsd += v.topMissedUsd ?? 0;
-    if (v.holdDeltaUsd === null) continue;
+    if (v.holdDeltaUsd === null) {
+      noPriceCount++;
+      continue;
+    }
     if (v.holdDeltaUsd > 0) {
       costUsd += v.holdDeltaUsd;
       earlyCount++;
@@ -189,5 +263,5 @@ export function summarize(tokens: RegretToken[]): RegretSummary {
       goodCount++;
     }
   }
-  return { verdicts, costUsd, savedUsd, topMissedUsd, proceedsUsd, earlyCount, goodCount };
+  return { verdicts, costUsd, savedUsd, topMissedUsd, proceedsUsd, earlyCount, goodCount, noPriceCount };
 }

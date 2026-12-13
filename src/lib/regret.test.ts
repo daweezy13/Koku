@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ladder, peakAfter, saleVerdict, summarize, type RegretToken } from './regret';
+import { capSells, ladder, netFills, peakAfter, saleVerdict, summarize, type RegretToken } from './regret';
 
 const D = 86400;
 const fill = (t: number, amount: number, priceUsd: number) => ({ t, amount, priceUsd, usd: amount * priceUsd, tx: `tx${t}` });
@@ -19,9 +19,13 @@ const tok = (over: Partial<RegretToken> = {}): RegretToken => ({
 });
 
 describe('peakAfter', () => {
-  it('counts the candle the sale happened in and every later one', () => {
+  it('counts every day after the sale, not the sale day itself', () => {
     expect(peakAfter(series, 1 * D + 10)).toBe(6);
     expect(peakAfter(series, 3 * D + 10)).toBe(4);
+    expect(peakAfter(series, 2 * D + 10)).toBe(4);
+  });
+  it('returns null on the last day', () => {
+    expect(peakAfter(series, 4 * D + 10)).toBeNull();
   });
   it('returns null after the last candle', () => {
     expect(peakAfter(series, 10 * D)).toBeNull();
@@ -47,6 +51,34 @@ describe('saleVerdict', () => {
   });
 });
 
+describe('netFills', () => {
+  it('cancels same-day round trips', () => {
+    const n = netFills({ buys: [fill(D + 1, 100, 2)], sells: [fill(D + 2, 100, 2.1)] });
+    expect(n.buys).toHaveLength(0);
+    expect(n.sells).toHaveLength(0);
+  });
+  it("keeps the net side of a day at that side's average price", () => {
+    const n = netFills({ buys: [fill(D + 1, 40, 2)], sells: [fill(D + 2, 60, 2), fill(D + 3, 40, 3)] });
+    expect(n.sells).toHaveLength(1);
+    expect(n.sells[0].amount).toBe(60);
+    expect(n.sells[0].priceUsd).toBeCloseTo(2.4);
+  });
+  it('round trips are not exits', () => {
+    expect(saleVerdict(tok({ buys: [fill(D + 1, 50, 2)], sells: [fill(D + 2, 50, 2)] }))).toBeNull();
+  });
+});
+
+describe('capSells', () => {
+  it('stops at what was bought plus what is held', () => {
+    const c = capSells([fill(D, 30, 1), fill(2 * D, 30, 1)], 40, 0);
+    expect(c.map((f) => f.amount)).toEqual([30, 10]);
+  });
+  it('caps a sampled verdict', () => {
+    const v = saleVerdict(tok({ buys: [fill(0, 10, 1)], sells: [fill(D + 10, 50, 2)] }), { capped: true, heldNow: 0 })!;
+    expect(v.soldAmount).toBe(10);
+  });
+});
+
 describe('ladder', () => {
   it('sells each slice the first day its multiple is reached and holds the rest', () => {
     const r = ladder(tok(), [{ mult: 2, frac: 0.25 }, { mult: 5, frac: 0.25 }, { mult: 10, frac: 0.25 }], 50)!;
@@ -61,6 +93,11 @@ describe('ladder', () => {
   it('needs buys and prices', () => {
     expect(ladder(tok({ buys: [] }), [{ mult: 2, frac: 0.5 }], 0)).toBeNull();
     expect(ladder(tok({ priceNow: null }), [{ mult: 2, frac: 0.5 }], 0)).toBeNull();
+  });
+  it('compares against what you did with the same number of tokens', () => {
+    // bought 100, sold 300 (200 came from elsewhere): actual counts only 100 sold at $2
+    const r = ladder(tok({ sells: [fill(1 * D + 10, 300, 2)] }), [{ mult: 2, frac: 0.25 }], 0)!;
+    expect(r.actualUsd).toBe(200);
   });
 });
 

@@ -6,6 +6,7 @@ import { amount, pct, price, shortAddress, signedUsd, tone, usd } from '../lib/f
 import { useCountUp } from '../lib/useCountUp';
 import RaceChart from './RaceChart';
 import Compare from './Compare';
+import ChartFrame from './ChartFrame';
 import { useCompare, useCompareList } from '../lib/compare';
 import PaperHands, { paperScore, useRegretSummary } from './PaperHands';
 import Rivals from './Rivals';
@@ -103,7 +104,7 @@ export default function Dashboard({ address, days, onDays, tab, onTab, state }: 
           <div className="stack">
             <section className={`card ${historyLoading ? 'is-refreshing' : ''}`}>
               <CardHead title="The race" note={`$100 in each at the start of ${win.long}, holding today’s quantities the whole time.`} />
-              <RaceChart rows={analysis.chart} extra={raceExtra} />
+              <RaceChart rows={analysis.chart} extra={raceExtra} title={`Your portfolio vs gold, Bitcoin and the S&P 500 · ${win.long}`} />
               <MissingNote analysis={analysis} />
               {analysis.coveragePct < 99.5 && (
                 <p className="footnote">
@@ -300,7 +301,7 @@ function Overview({ address, state, windowLong, days, summary, regretLoading, ri
       <div className="overview-top">
         <section className="hero-card">
           <p className="eyebrow">Portfolio value · {shortAddress(address)}</p>
-          <div className="networth big">{value === null ? '–' : usd(value)}</div>
+          <div className="networth networth-xl">{value === null ? '–' : usd(value)}</div>
           {dayPct !== null && (
             <p className="day-change"><span className={tone(dayDelta)}>{dayDelta >= 0 ? '+' : '−'}{usd(Math.abs(dayDelta))} ({pct(dayPct)})</span> in the last 24 hours</p>
           )}
@@ -655,7 +656,7 @@ function Donut({ slices, total, hover, onHover }: { slices: Slice[]; total: numb
   };
   const active = slices.find((s) => s.key === hover) ?? null;
   return (
-    <div className="donut-row">
+    <ChartFrame title="Portfolio by token" file="koku-holdings" className="donut-row">
       <svg className="donut" viewBox="0 0 180 180" width="180" height="180" role="img" aria-label="Allocation by token" onMouseLeave={() => onHover(null)}>
         {arcs.map((s, i) => (
           <path
@@ -681,7 +682,7 @@ function Donut({ slices, total, hover, onHover }: { slices: Slice[]; total: numb
           </li>
         ))}
       </ul>
-    </div>
+    </ChartFrame>
   );
 }
 

@@ -11,6 +11,7 @@ import {
   YAxis,
 } from 'recharts';
 import type { ChartRow } from '../lib/useKoku';
+import ChartFrame from './ChartFrame';
 import { BENCHMARKS, YOU_COLOR } from '../lib/benchmarks';
 
 type SeriesId = string;
@@ -27,7 +28,7 @@ const BASE: Series[] = [
 const fmtDate = (d: string) =>
   new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
-export default function RaceChart({ rows, extra = [] }: { rows: ChartRow[]; extra?: ExtraLine[] }) {
+export default function RaceChart({ rows, extra = [], title = 'Your portfolio vs gold, Bitcoin and the S&P 500' }: { rows: ChartRow[]; extra?: ExtraLine[]; title?: string }) {
   const [hidden, setHidden] = useState<Set<SeriesId>>(new Set());
   const SERIES: Series[] = useMemo(() => [BASE[0], ...extra.map((e) => ({ id: e.id, label: e.label, color: e.color })), ...BASE.slice(1)], [extra]);
   const data = useMemo(
@@ -42,7 +43,7 @@ export default function RaceChart({ rows, extra = [] }: { rows: ChartRow[]; extr
     });
 
   return (
-    <div className="race-chart">
+    <ChartFrame title={title} file="koku-race" className="race-chart">
       <div className="legend" role="group" aria-label="Show or hide lines">
         {SERIES.map((s) => (
           <button
@@ -94,7 +95,7 @@ export default function RaceChart({ rows, extra = [] }: { rows: ChartRow[]; extr
           )}
         </ComposedChart>
       </ResponsiveContainer>
-    </div>
+    </ChartFrame>
   );
 }
 

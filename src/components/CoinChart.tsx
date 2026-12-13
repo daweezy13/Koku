@@ -1,3 +1,4 @@
+import ChartFrame from './ChartFrame';
 import { CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { RegretToken } from '../lib/regret';
 import { price, usd } from '../lib/format';
@@ -25,7 +26,7 @@ export default function CoinChart({ tok }: { tok: RegretToken }) {
     : null;
 
   return (
-    <div className="coin-chart">
+    <ChartFrame title={`${tok.symbol}: price, with your buys and sells`} file={`koku-${tok.symbol.toLowerCase().replace(/[^a-z0-9]+/g, '')}`} className="coin-chart">
       <div className="legend">
         <span className="legend-item static"><i style={{ background: 'rgba(255,255,255,0.7)' }} />{tok.symbol} daily close</span>
         {buys.length > 0 && <span className="legend-item static"><i className="pt" style={{ background: 'var(--up)' }} />Your buys</span>}
@@ -44,7 +45,7 @@ export default function CoinChart({ tok }: { tok: RegretToken }) {
           {sells.length > 0 && <Line dataKey="sell" stroke="none" dot={<Dot fill="var(--down)" />} activeDot={false} isAnimationActive={false} legendType="none" />}
         </ComposedChart>
       </ResponsiveContainer>
-    </div>
+    </ChartFrame>
   );
 }
 

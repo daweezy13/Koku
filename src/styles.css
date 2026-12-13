@@ -845,7 +845,7 @@ body.locked { overflow: hidden; }
 
 /* Overview: value first, verdict second, holdings beside them */
 .overview-top { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(260px, 1fr); gap: 16px; align-items: stretch; }
-.networth.big { font-size: clamp(40px, 5.4vw, 64px); line-height: 1.02; margin-top: 4px; }
+.networth.networth-xl { font-size: clamp(40px, 5.4vw, 64px); line-height: 1.02; margin-top: 4px; }
 .day-change { margin: 8px 0 0; font-size: 14px; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .day-change span { font: 500 14px var(--mono); margin-right: 4px; }
 .overview-top .verdict { margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--line); }
@@ -865,3 +865,45 @@ body.locked { overflow: hidden; }
 .th-val span { font: 500 11px var(--mono); }
 .th-all { margin-top: auto; padding-top: 12px; align-self: flex-start; }
 @media (max-width: 900px) { .overview-top { grid-template-columns: 1fr; } }
+
+/* Charts of your data: Koku mark behind, share button top right */
+.chart-frame { position: relative; isolation: isolate; }
+.chart-frame > .legend { padding-right: 96px; }
+.chart-watermark {
+  position: absolute; inset: 0; z-index: -1; display: flex; align-items: center; justify-content: center; gap: 12px;
+  opacity: 0.06; pointer-events: none; filter: grayscale(1) brightness(2);
+}
+.chart-watermark span { font: 500 44px var(--sans); letter-spacing: -0.04em; color: var(--text); }
+.donut-row .chart-watermark { justify-content: flex-end; padding-right: 8%; }
+.donut-row .chart-watermark svg { width: 64px; height: 64px; }
+.donut-row .chart-watermark span { font-size: 30px; }
+.chart-share { position: absolute; top: 0; right: 0; z-index: 3; }
+.chart-share-btn {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; cursor: pointer;
+  font: 500 12px var(--sans); color: var(--text-2); background: rgba(11, 18, 32, 0.7); border: 1px solid var(--line);
+  backdrop-filter: blur(8px); transition: color 0.2s, border-color 0.2s, background 0.2s;
+}
+.chart-share-btn:hover, .chart-share-btn[aria-expanded="true"] { color: var(--text); border-color: rgba(255, 255, 255, 0.24); }
+.chart-share-btn.copied, .chart-share-btn.saved, .chart-share-btn.shared { color: var(--up); border-color: rgba(78, 222, 163, 0.35); }
+.chart-share-btn.failed { color: var(--down); }
+.chart-share-pop {
+  position: absolute; top: calc(100% + 6px); right: 0; min-width: 150px; padding: 5px; display: grid; border-radius: 12px;
+  background: rgba(11, 18, 32, 0.96); border: 1px solid var(--line); box-shadow: 0 20px 40px -16px rgba(0, 0, 0, 0.9);
+  animation: float-in 0.2s var(--ease) both;
+}
+.chart-share-pop button { text-align: left; padding: 8px 10px; border-radius: 8px; border: 0; background: none; color: var(--text-2); font: 13px var(--sans); cursor: pointer; }
+.chart-share-pop button:hover { background: rgba(255, 255, 255, 0.06); color: var(--text); }
+.chart-export-only { display: none; }
+.chart-frame.exporting { padding: 22px 24px 18px; background: #0B1220; border-radius: 0; }
+.chart-frame.exporting .chart-export-only { display: flex; flex-basis: 100%; }
+.chart-frame.exporting > .legend { padding-right: 0; }
+.chart-frame.exporting .chart-watermark { opacity: 0.08; }
+.chart-export-head { align-items: center; gap: 12px; margin-bottom: 14px; }
+.chart-export-brand { display: inline-flex; align-items: center; gap: 6px; font: 500 15px var(--sans); color: var(--text); }
+.chart-export-head b { font: 400 18px var(--serif); color: var(--text); }
+.chart-export-foot { justify-content: flex-end; margin-top: 8px; font: 500 11px var(--mono); color: var(--text-3); }
+@media (max-width: 560px) {
+  .chart-frame > .legend { padding-right: 0; padding-top: 34px; }
+  .chart-watermark span { font-size: 30px; }
+}
+.donut-row.chart-frame { padding-top: 34px; }

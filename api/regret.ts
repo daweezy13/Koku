@@ -12,6 +12,9 @@ const STEP_DAYS = 15; // the trades endpoint takes at most 30 days per request
 const MAX_PAGES_PER_STEP = 2;
 const MAX_TOKENS = 12;
 const MAX_HELD = 10;
+const FLOW_WINDOWS = [30, 90, 180] as const;
+const WSOL = 'So11111111111111111111111111111111111111112';
+const NATIVE_SOL = '11111111111111111111111111111111';
 
 // Treated as cash: swapping into these is selling, swapping out of them is buying.
 const QUOTE = new Set([
@@ -173,6 +176,40 @@ export default async function handler(req: Request): Promise<Response> {
       }
     }
 
+    // Net amount of every asset that came in through swaps since each window
+    // began (bought minus sold, cash included), with the first fill's price.
+    // The browser works back from today's holdings to the wallet at the start
+    // of the window. Only sent when every trade was read.
+    type Flow = [net: number, firstT: number, firstPx: number];
+    let flows: Record<string, Record<string, Flow>> | null = null;
+    if (!partial) {
+      const today = Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate()) / 1000;
+      flows = {};
+      for (const d of FLOW_WINDOWS) {
+        const cutoff = today - (d - 1) * 86400;
+        const w: Record<string, Flow> = {};
+        const add = (mint: string, amt: number, t: number, px: number) => {
+          const m = mint === NATIVE_SOL ? WSOL : mint;
+          const f = w[m] ?? (w[m] = [0, Infinity, 0]);
+          f[0] += amt;
+          if (px > 0 && t < f[1]) { f[1] = t; f[2] = px; }
+        };
+        for (const { attributes: a } of trades) {
+          if (a.is_anomalous) continue;
+          const t = Math.floor(Date.parse(a.block_timestamp) / 1000);
+          if (!(t >= cutoff)) continue;
+          add(a.from_token_address, -n(a.from_token_amount), t, n(a.price_from_in_usd));
+          add(a.to_token_address, n(a.to_token_amount), t, n(a.price_to_in_usd));
+        }
+        for (const f of Object.values(w)) {
+          if (!Number.isFinite(f[1])) f[1] = 0;
+          f[0] = Number(f[0].toPrecision(10));
+          f[2] = Number(f[2].toPrecision(8));
+        }
+        flows[d] = w;
+      }
+    }
+
     const ranked = [...byMint.values()]
       .map((a) => ({ a, weight: a.sells.reduce((s, f) => s + f.usd, 0) * 2 + a.buys.reduce((s, f) => s + f.usd, 0) }))
       .sort((x, y) => y.weight - x.weight)
@@ -227,6 +264,7 @@ export default async function handler(req: Request): Promise<Response> {
       partial,
       coveredDays: Math.round((coveredSeconds / 86400) * 10) / 10,
       sampled,
+      flows,
       tokens,
       errors,
       fetchedAt: new Date().toISOString(),

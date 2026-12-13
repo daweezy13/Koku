@@ -16,6 +16,7 @@ import type { RegretSummary } from '../lib/regret';
 import type { ApiRegret } from '../lib/api';
 import { buildPositions, positionStats, tradeMint, WSOL as WSOL_MINT, type Position, type PositionStats } from '../lib/positions';
 import { isStable } from '../lib/analytics';
+import { actualReturn, type ActualReason } from '../lib/actual';
 
 type State = ReturnType<typeof useKoku>;
 const NONE: never[] = [];
@@ -122,6 +123,7 @@ export default function Dashboard({ address, days, onDays, tab, onTab, state }: 
             <section className={`card ${historyLoading ? 'is-refreshing' : ''}`}>
               <CardHead title="The race" note={`$100 in each at the start of ${win.long}, based on what you hold today.`} />
               <RaceChart rows={analysis.chart} extra={raceExtra} title={`Your portfolio vs gold, Bitcoin and the S&P 500 over ${win.long}`} />
+              <ActualReturn analysis={analysis} days={days} holdings={portfolio.holdings} regret={regret.data} regretFailed={!!regret.error} windowLong={win.long} />
               <MissingNote analysis={analysis} />
               {analysis.coveragePct < 99.5 && (
                 <p className="footnote">
@@ -456,6 +458,59 @@ function Verdict({ analysis, windowLong }: { analysis: Analysis; windowLong: str
         {analysis.coveragePct < 99.5 && ` ${pct(analysis.coveragePct, 0, false)} of your portfolio has price history for the whole period.`}
       </p>
       <MissingNote analysis={analysis} />
+    </div>
+  );
+}
+
+const ACTUAL_WHY: Record<Exclude<ActualReason, 'loading'>, string> = {
+  year: 'Koku reads the last 6 months of trades, so it can’t work out the actual return over a full year. Pick a shorter period to see it.',
+  partial: 'This wallet trades too often for Koku to read every swap, so it leaves the actual return out rather than guess.',
+  transfers: 'Some tokens came in or went out by transfer rather than by swap, so Koku can’t work out the actual return from trades alone.',
+  unpriced: 'Koku couldn’t price some of what this wallet held at the start of the period, so it leaves the actual return out rather than guess.',
+  empty: 'Nothing in this wallet has a price right now.',
+};
+
+function ActualReturn({ analysis, days, holdings, regret, regretFailed, windowLong }: {
+  analysis: Analysis;
+  days: WindowDays;
+  holdings: NonNullable<State['portfolio']>['holdings'];
+  regret: ApiRegret | null;
+  regretFailed: boolean;
+  windowLong: string;
+}) {
+  const hold = analysis.you?.totalReturnPct ?? null;
+  const actual = useMemo(
+    () => actualReturn({ days, holdings, regret, prices: analysis.prices, startT: Date.parse(`${analysis.firstDate}T00:00:00Z`) / 1000 }),
+    [days, holdings, regret, analysis],
+  );
+  if (hold === null) return null;
+  const gap = actual.ok ? actual.returnPct - hold : null;
+  let take: string;
+  if (!actual.ok) take = actual.reason === 'loading' ? (regretFailed ? 'Your trades didn’t load, so there’s no actual return to show.' : 'Reading your trades…') : ACTUAL_WHY[actual.reason];
+  else if (!actual.swaps) take = `No swaps in ${windowLong}, so the race is what actually happened.`;
+  else if (Math.abs(gap!) < 0.5) take = 'Your trades made little difference: you ended up about where holding would have left you.';
+  else take = gap! > 0
+    ? `Your trades added ${pct(gap!, 1, false).replace('%', '')} points over just holding today’s portfolio.`
+    : `Your trades cost ${pct(-gap!, 1, false).replace('%', '')} points against just holding today’s portfolio.`;
+
+  return (
+    <div className="actual">
+      <div className="actual-figs">
+        <div className="actual-fig">
+          <span>Today’s holdings, held all period</span>
+          <b className={tone(hold)}>{pct(hold, 1)}</b>
+        </div>
+        <div className={`actual-fig ${actual.ok ? '' : 'is-off'}`}>
+          <span>What actually happened, trades included</span>
+          <b className={actual.ok ? tone(actual.returnPct) : ''}>{actual.ok ? pct(actual.returnPct, 1) : '–'}</b>
+        </div>
+      </div>
+      <p className="actual-take">{take}</p>
+      {actual.ok && actual.swaps && (
+        <p className="footnote">
+          Koku undoes every swap since the start of the period to find what you held then, worth {usd(actual.startUsd, { compact: true })} at the time, against {usd(actual.endUsd, { compact: true })} now. Deposits and withdrawals aren’t swaps, so they aren’t counted.
+        </p>
+      )}
     </div>
   );
 }

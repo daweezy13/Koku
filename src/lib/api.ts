@@ -59,6 +59,8 @@ export interface ApiRegret {
   /** Days of the window the fetched trades span; less than windowDays when the wallet is too busy to read in full. */
   coveredDays?: number;
   sampled?: { from: string; to: string; firstTrade: number; lastTrade: number }[];
+  /** Per window length in days, per mint: [net amount swapped in, first fill time, first fill USD price]. Null when not every trade was read. */
+  flows?: Record<string, Record<string, [number, number, number]>> | null;
   tokens: import('./regret').RegretToken[];
   errors: Record<string, string>;
   fetchedAt: string;

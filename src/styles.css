@@ -901,3 +901,5 @@ body.locked { overflow: hidden; }
 .window-bar .pills, .verdict-bar .pills { background: rgba(0, 0, 0, 0.3); }
 .verdict-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .verdict-bar .eyebrow { margin: 0; }
+.history-problem { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; color: var(--text-2); font-size: 14px; }
+.history-problem p { margin: 0; }

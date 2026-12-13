@@ -59,6 +59,8 @@ export function useKoku(address: string | null, days: WindowDays) {
   const [status, setStatus] = useState<Status>('idle');
   const [historyLoading, setHistoryLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [historyTry, setHistoryTry] = useState(0);
 
   // 1. Holdings and PnL for the address.
   useEffect(() => {
@@ -93,12 +95,13 @@ export function useKoku(address: string | null, days: WindowDays) {
     if (!portfolio) return;
     let live = true;
     setHistoryLoading(true);
+    setHistoryError(null);
     fetchHistory(historyKeys, days)
       .then((h) => { if (live) setHistory(h); })
-      .catch((e: Error) => { if (live) setError(e.message); })
+      .catch((e: Error) => { if (live) setHistoryError(e.message || 'Price history didn’t load.'); })
       .finally(() => { if (live) setHistoryLoading(false); });
     return () => { live = false; };
-  }, [portfolio, historyKeys, days]);
+  }, [portfolio, historyKeys, days, historyTry]);
 
   // 3. The maths.
   const analysis: Analysis | null = useMemo(() => {
@@ -169,5 +172,7 @@ export function useKoku(address: string | null, days: WindowDays) {
     concentration: useMemo(() => concentration(holdings), [holdings]),
     analysis,
     historyLoading,
+    historyError,
+    retryHistory: () => setHistoryTry((n) => n + 1),
   };
 }

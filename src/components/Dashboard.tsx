@@ -135,7 +135,7 @@ export default function Dashboard({ address, days, onDays, tab, onTab, state }: 
           </div>
         ) : holdings.length === 0
           ? <Empty>This wallet holds no priced tokens right now, so there’s nothing to compare.</Empty>
-          : <Loading label="Loading price history" inline />)}
+          : state.historyError ? <HistoryProblem state={state} /> : <Loading label="Loading price history" inline />)}
 
         {tab === 'exits' && <PaperHands regret={regret} summary={summary} holdings={portfolio.holdings} />}
 
@@ -286,7 +286,7 @@ function Overview({ address, state, windowLong, days, picker, summary, regretLoa
   const won = analysis?.benchmarks.filter((b) => b.edgePts !== null && b.edgePts > 0).length ?? 0;
   const counted = analysis?.benchmarks.filter((b) => b.edgePts !== null).length ?? 0;
   const net = summary && summary.verdicts.length ? summary.costUsd - summary.savedUsd : null;
-  const bestRank = [...rivals.ranks].filter((r) => r.inTop)
+  const bestRank = [...rivals.ranks].filter((r) => r.inTop && (r.myRealizedUsd ?? 0) > 0)
     .sort((a, b) => (a.profitRank ?? 99) - (b.profitRank ?? 99))[0];
 
   const changes = portfolio?.holdings ?? [];
@@ -315,7 +315,7 @@ function Overview({ address, state, windowLong, days, picker, summary, regretLoa
             : (
               <>
                 <div className="verdict-bar"><span className="eyebrow">Performance</span>{picker}</div>
-                {analysis ? <Verdict analysis={analysis} windowLong={windowLong} /> : <Loading label="Loading price history" inline />}
+                {analysis ? <Verdict analysis={analysis} windowLong={windowLong} /> : state.historyError ? <HistoryProblem state={state} /> : <Loading label="Loading price history" inline />}
               </>
             )}
           {analysis && <ShareButton analysis={analysis} days={days} windowLong={windowLong} summary={summary} />}
@@ -463,11 +463,11 @@ function ShareButton({ analysis, days, windowLong, summary }: { analysis: Analys
   const beat = analysis.benchmarks.filter((b) => b.edgePts !== null && b.edgePts > 0).map((b) => b.label);
   const counted = analysis.benchmarks.filter((b) => b.edgePts !== null).length;
   const list = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
-  const vs = counted === 0 ? '' : beat.length === 0 ? ` It trailed all ${counted} benchmarks.` : ` It beat ${list(beat)}${beat.length < counted ? ` (${beat.length} of ${counted})` : ''}.`;
+  const vs = counted === 0 ? '' : beat.length === 0 ? (counted === 1 ? ` It trailed ${analysis.benchmarks.find((b) => b.edgePts !== null)!.label}.` : ` It trailed all ${counted} benchmarks.`) : ` It beat ${list(beat)}${beat.length < counted ? ` (${beat.length} of ${counted})` : ''}.`;
   const lines = [
     `Over ${windowLong}, my Solana portfolio ${analysis.you.totalReturnPct >= 0 ? 'gained' : 'lost'} ${pct(Math.abs(analysis.you.totalReturnPct), 1, false)}.${vs}`,
   ];
-  if (paperCost !== null && paperCost > 0) lines.push(`Cost of selling early: ${usd(paperCost, { compact: true })}.`);
+  if (paperCost !== null && paperCost > 0) lines.push(`Cost of selling early (last 6 months): ${usd(paperCost, { compact: true })}.`);
   lines.push('See how yours compares on Koku.');
   const href = `https://x.com/intent/post?text=${encodeURIComponent(lines.join(' '))}&url=${encodeURIComponent(cardUrl)}`;
   return (
@@ -723,7 +723,7 @@ function Pnl({ state }: { state: State }) {
   // SOL and stablecoins are what this wallet trades with, not positions.
   const ranked = pnl.tokens
     .filter((t) => t.mint !== WSOL && !isStable(t.symbol))
-    .map((t) => ({ ...t, total: (t.realizedUsd ?? 0) + (t.unrealizedUsd ?? 0) }))
+    .map((t) => ({ ...t, total: (t.realizedUsd ?? 0) + (held.has(t.mint) ? t.unrealizedUsd ?? 0 : 0) }))
     .sort((a, b) => b.total - a.total);
   const best = ranked.slice(0, 3);
   const worst = ranked.slice(-3).reverse().filter((t) => !best.includes(t) && t.total < 0);
@@ -799,6 +799,15 @@ export function Loading({ label, inline }: { label: string; inline?: boolean }) 
 
 function Empty({ children }: { children: ReactNode }) {
   return <div className="card empty"><p>{children}</p></div>;
+}
+
+function HistoryProblem({ state }: { state: State }) {
+  return (
+    <div className="history-problem">
+      <p>Price history didn’t load, so there’s nothing to compare yet.</p>
+      <button className="btn btn-quiet sm" onClick={state.retryHistory}>Try again</button>
+    </div>
+  );
 }
 
 function Problem({ message }: { message: string }) {

@@ -42,13 +42,15 @@ export default function Rivals({ ranks, loading, error, asked, missing }: Props)
 
 function RivalRow({ r }: { r: RivalRank }) {
   const inTop = r.inTop;
+  const profitable = (r.myRealizedUsd ?? 0) > 0;
+  const leader = r.profitRank === 1;
   const cheaperShare = r.cheaperThan !== null && r.buyersCompared > 0 ? r.cheaperThan / r.buyersCompared : null;
   const bestName = r.best ? (r.best.label ?? shortAddress(r.best.address)) : null;
   return (
     <div className="rival">
       <div className="rival-head">
         <span className="sym">{r.symbol}</span>
-        <span className={`rank ${inTop ? 'up' : ''}`}>
+        <span className={`rank ${inTop && profitable ? 'up' : ''}`}>
           {r.profitRank === null ? 'Unranked' : inTop ? `#${r.profitRank} of ${r.listSize}` : `Outside the top ${r.listSize}`}
         </span>
       </div>
@@ -60,7 +62,7 @@ function RivalRow({ r }: { r: RivalRank }) {
           ? <>You paid {price(r.myAvgBuyUsd)} per token versus a median of {price(r.medianAvgBuyUsd)}, less than <b>{r.cheaperThan}</b> of {r.buyersCompared} top traders.</>
           : <>No buy price on record.</>}
         {' '}You realized <b className={(r.myRealizedUsd ?? 0) >= 0 ? 'up' : 'down'}>{signedUsd(r.myRealizedUsd)}</b>
-        {bestName && r.best?.realizedUsd !== null && <>; the top trader, {bestName}, made <b>{usd(r.best!.realizedUsd, { compact: true })}</b></>}.
+        {leader && inTop ? <>, more than any other top trader</> : bestName && r.best?.realizedUsd !== null && <>; the top trader, {bestName}, made <b>{usd(r.best!.realizedUsd, { compact: true })}</b></>}.
       </p>
     </div>
   );

@@ -181,11 +181,14 @@ export function ladder(tok: RegretToken, rungs: Rung[], heldNowAmount: number): 
   if (boughtAmount <= 0 || boughtUsd < 1) return null;
   const entryUsd = boughtUsd / boughtAmount;
   const start = net.buys[0].t;
+  // Rungs only count from the day after the last buy: before then, some of
+  // the tokens weren't bought yet, and the buy day's high may precede the buy.
+  const lastBuyDay = dayOf(net.buys[net.buys.length - 1].t) * DAY;
 
   const hits = rungs.map((r) => ({ mult: r.mult, at: null as number | null }));
   let peak = 0;
   for (const [ts, high] of tok.series) {
-    if (ts < dayOf(start) * DAY) continue;
+    if (ts <= lastBuyDay) continue;
     peak = Math.max(peak, high);
     rungs.forEach((r, i) => {
       if (hits[i].at === null && high >= r.mult * entryUsd) hits[i].at = ts;

@@ -20,9 +20,11 @@ export default function handler(req: Request): Response {
 
   const won = input.edges.filter((e) => e.pts !== null && e.pts > 0).length;
   const counted = input.edges.filter((e) => e.pts !== null).length;
-  const title = `${signedPct(input.you)} over ${windowLabel(input.days)}, beat ${won} of ${counted} benchmarks | Koku`;
+  const title = counted
+    ? `${signedPct(input.you)} over ${windowLabel(input.days)}, beat ${won} of ${counted} benchmarks | Koku`
+    : `${signedPct(input.you)} over ${windowLabel(input.days)} | Koku`;
   let desc = 'A Solana portfolio measured against gold, Bitcoin and the S&P 500.';
-  if (input.paperHandsUsd !== null && input.paperHandsUsd > 0) desc += ` Cost of selling early: ${compactUsd(input.paperHandsUsd)}.`;
+  if (input.paperHandsUsd !== null && input.paperHandsUsd > 0) desc += ` Cost of selling early over 6 months: ${compactUsd(input.paperHandsUsd)}.`;
   desc += ' Race yours on Koku.';
 
   const html = `<!doctype html><html><head><meta charset="utf-8">

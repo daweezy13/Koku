@@ -6,8 +6,8 @@ type Theme = 'night' | 'gold';
 interface Props {
   /** Numbers-only query for /api/card and /s (no address, no holdings). */
   query: URLSearchParams;
-  /** Whether a cost-of-selling-early figure exists to show or hide. */
-  hasExtra: boolean;
+  /** Label for the optional selling figure, or null when there is none. */
+  extraLabel: string | null;
   /** The text that goes with the post on X. */
   postText: string;
   onClose: () => void;
@@ -19,7 +19,7 @@ const THEMES: { id: Theme; label: string }[] = [
 ];
 
 /** Customize the scorecard picture, then copy it, save it or post it. */
-export default function ShareSheet({ query, hasExtra, postText, onClose }: Props) {
+export default function ShareSheet({ query, extraLabel, postText, onClose }: Props) {
   const [theme, setTheme] = useState<Theme>('night');
   const [extra, setExtra] = useState(true);
   const [loaded, setLoaded] = useState(false);
@@ -78,10 +78,10 @@ export default function ShareSheet({ query, hasExtra, postText, onClose }: Props
               </button>
             ))}
           </div>
-          {hasExtra && (
+          {extraLabel && (
             <label className="share-toggle">
               <input type="checkbox" checked={extra} onChange={(e) => setExtra(e.target.checked)} />
-              <span />Show cost of selling early
+              <span />{extraLabel}
             </label>
           )}
         </div>
@@ -94,7 +94,7 @@ export default function ShareSheet({ query, hasExtra, postText, onClose }: Props
             <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M18.9 2H22l-6.8 7.8L23 22h-6.2l-4.8-6.3L6.4 22H3.3l7.3-8.3L1 2h6.3l4.4 5.8L18.9 2Zm-1.1 18h1.7L6.3 3.9H4.5L17.8 20Z" /></svg>
             Post on X
           </a>
-          <button className="btn btn-quiet icon-btn" onClick={download} aria-label="Download image" title="Download image">
+          <button className="btn btn-ghost icon-btn" onClick={download} aria-label="Download image" title="Download image">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>
           </button>
         </div>

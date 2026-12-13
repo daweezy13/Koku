@@ -476,7 +476,7 @@ function ShareButton({ analysis, days, windowLong, summary }: { analysis: Analys
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" /></svg>
         Share your scorecard
       </button>
-      {open && <ShareSheet query={q} hasExtra={paperCost !== null && Math.abs(paperCost) >= 1} postText={lines.join(' ')} onClose={() => setOpen(false)} />}
+      {open && <ShareSheet query={q} extraLabel={paperCost === null || Math.abs(paperCost) < 1 ? null : paperCost > 0 ? 'Show cost of selling early' : 'Show what selling saved you'} postText={lines.join(' ')} onClose={() => setOpen(false)} />}
     </div>
   );
 }

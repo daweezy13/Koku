@@ -124,7 +124,8 @@ export function buildPositions(
     const fromPnl = p?.avgBuyUsd && p.avgBuyUsd > 0 ? p.avgBuyUsd : null;
     // With no PnL from Coingecko, average the buys Koku read, but only when the
     // whole holding was bought inside the window, so the average isn't missing older buys.
-    const fromTrades = !fromPnl && tok && trades && !trades.heldBefore ? avgBuy(tok, trades.heldSince) : null;
+    // A busy wallet's trades are a sample with gaps, which could hide buys, so skip it there.
+    const fromTrades = !fromPnl && !regret?.partial && tok && trades && !trades.heldBefore ? avgBuy(tok, trades.heldSince) : null;
     const avg = fromPnl ?? fromTrades;
     return {
       key: h.key,
@@ -190,7 +191,8 @@ export function positionStats(positions: Position[], regret: ApiRegret | null): 
   // Coins held from before the trade window beat any held since a date inside it;
   // among those, the biggest holding is the one people will recognise.
   let longestHeld: PositionStats['longestHeld'] = null;
-  const before = open.filter((p) => p.trades?.heldBefore).sort((a, b) => b.valueUsd - a.valueUsd)[0];
+  // In a sampled wallet, more sells than buys may just mean missed buys, so it proves nothing.
+  const before = regret?.partial ? undefined : open.filter((p) => p.trades?.heldBefore).sort((a, b) => b.valueUsd - a.valueUsd)[0];
   if (before) longestHeld = { position: before, since: null };
   else {
     const dated = open.filter((p) => p.trades?.heldSince != null).sort((a, b) => a.trades!.heldSince! - b.trades!.heldSince!)[0];

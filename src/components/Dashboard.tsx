@@ -704,8 +704,10 @@ const day = (t: number) => {
   const sameYear = d.getUTCFullYear() === new Date().getUTCFullYear();
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }), timeZone: 'UTC' });
 };
-const coverage = (r: ApiRegret) => r.partial ? `the most recent ${Math.round(r.coveredDays ?? r.windowDays)} days of a very busy wallet` : 'the last 6 months';
-const windowStart = (r: ApiRegret) => Date.parse(r.fetchedAt) / 1000 - (r.coveredDays ?? r.windowDays) * 86400;
+const coverage = (r: ApiRegret) => r.partial
+  ? `a sample of ${Math.round(r.coveredDays ?? r.windowDays)} days spread over the last 6 months, since this wallet trades too often to read in full`
+  : 'the last 6 months';
+const windowStart = (r: ApiRegret) => Date.parse(r.fetchedAt) / 1000 - r.windowDays * 86400;
 
 function PositionsSummary({ stats, regret, loading, onSelect, windowLong }: { stats: PositionStats; regret: ApiRegret | null; loading: boolean; onSelect: (key: string) => void; windowLong: string }) {
   const vs = (n: number | null) => stats.rankBy === 'buy' ? `${pct(n, 0)} vs your buy` : `${pct(n, 0)} over ${windowLong}`;
@@ -736,18 +738,18 @@ function PositionsSummary({ stats, regret, loading, onSelect, windowLong }: { st
       sub: stats.worst ? <span className={tone(metric(stats.worst))}>{vs(metric(stats.worst))}</span> : 'Needs two coins with price history',
       key: stats.worst?.key,
     },
-    { label: 'Trades', value: tradesLabel, sub: 'swaps in the last 6 months' },
+    { label: 'Trades', value: tradesLabel, sub: stats.tradesPartial ? 'swaps read from a busy wallet; it has more' : 'swaps in the last 6 months' },
     {
       label: 'Most traded',
       value: loading ? 'Loading' : stats.mostTraded?.symbol ?? 'n/a',
-      sub: stats.mostTraded ? `${stats.mostTraded.trades} trades · ${usd(stats.mostTraded.volumeUsd, { compact: true })} volume` : 'No trades found',
+      sub: loading ? 'Reading your trades' : stats.mostTraded ? `${stats.mostTraded.trades} trades · ${usd(stats.mostTraded.volumeUsd, { compact: true })} volume` : 'No trades found',
       key: stats.mostTraded?.key,
     },
     {
-      label: 'Longest held',
+      label: regret?.partial ? 'Earliest buy found' : 'Longest held',
       value: loading ? 'Loading' : held?.position.symbol ?? 'n/a',
-      sub: held
-        ? held.since !== null ? `since ${day(held.since)}` : `since before ${regret ? day(windowStart(regret)) : '6 months ago'}`
+      sub: loading ? 'Reading your trades' : held
+        ? held.since !== null ? (regret?.partial ? `${day(held.since)}, in the sampled trades` : `since ${day(held.since)}`) : `since before ${regret ? day(windowStart(regret)) : '6 months ago'}`
         : 'No buys of the coins you hold were found',
       key: held?.position.key,
     },
@@ -769,7 +771,7 @@ function PositionsSummary({ stats, regret, loading, onSelect, windowLong }: { st
       </div>
       {regret && (
         <p className="footnote">
-          Trade figures cover {coverage(regret)}, for the coins you hold and the 12 this wallet traded most.
+          Trade figures cover {coverage(regret)}. They include the coins you hold and the 12 this wallet traded most.
         </p>
       )}
     </section>
@@ -778,7 +780,7 @@ function PositionsSummary({ stats, regret, loading, onSelect, windowLong }: { st
 
 function PositionDetail({ p, color, windowLong, regret, regretLoading, prices }: { p: Position; color: string; windowLong: string; regret: ApiRegret | null; regretLoading: boolean; prices: (number | null)[] | null }) {
   const t = p.trades;
-  const heldLabel = !t ? '—' : t.heldSince !== null ? day(t.heldSince) : t.heldBefore ? `Before ${regret ? day(windowStart(regret)) : '6 months ago'}` : '—';
+  const heldLabel = !t ? '—' : t.heldSince !== null ? day(t.heldSince) : t.heldBefore && !regret?.partial ? `Before ${regret ? day(windowStart(regret)) : '6 months ago'}` : '—';
   const rows: { label: string; value: ReactNode }[] = [
     { label: 'Average buy', value: p.avgBuyUsd !== null ? price(p.avgBuyUsd) : 'Not known' },
     { label: 'Price now', value: price(p.priceUsd) },
@@ -786,8 +788,8 @@ function PositionDetail({ p, color, windowLong, regret, regretLoading, prices }:
     { label: windowLong.replace(/^the l/, 'L'), value: <span className={tone(p.windowReturnPct)}>{p.windowReturnPct !== null ? pct(p.windowReturnPct) : '—'}</span> },
     { label: 'Unrealized PnL', value: <span className={tone(p.unrealizedUsd)}>{signedUsd(p.unrealizedUsd)}</span> },
     { label: 'Realized PnL', value: <span className={tone(p.realizedUsd)}>{signedUsd(p.realizedUsd)}</span> },
-    { label: 'Trades, 6 months', value: t ? `${t.buys} buy${t.buys === 1 ? '' : 's'} · ${t.sells} sell${t.sells === 1 ? '' : 's'}` : regretLoading ? 'Loading' : 'None found' },
-    { label: 'Holding since', value: heldLabel },
+    { label: 'Trades, 6 months', value: t ? `${t.buys} buy${t.buys === 1 ? '' : 's'} · ${t.sells} sell${t.sells === 1 ? '' : 's'}${regret?.partial ? ' found' : ''}` : regretLoading ? 'Loading' : 'None found' },
+    { label: regret?.partial ? 'First buy found' : 'Holding since', value: heldLabel },
   ];
   return (
     <section className="card position-card">

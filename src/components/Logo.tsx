@@ -1,43 +1,46 @@
-import { useId } from 'react';
 import { BRAND } from '../lib/brand';
 
-// Koku's mark: a rising bar chart cut into the shape of a grain of rice
-// (a koku was a measure of rice). Drawn in a 64 x 64 box.
-export const GRAIN = 'M-30 0C-30-12-15-15 0-15C15-15 26.4-5.25 30 0C26.4 5.25 15 15 0 15C-15 15-30 12-30 0Z';
-export const GRAIN_TRANSFORM = 'translate(33.63 30.56) rotate(-48)';
-export const BAR_X = [9.65, 21.43, 33.2, 44.97];
-export const BAR_W = 9.37;
+// Koku's mark: three gold bars rising to a price line that ends in a live dot.
+// The bars taper at both ends so the whole mark reads as a grain of rice.
+const BARS: [x: number, top: number, bottom: number][] = [[8, 44, 55], [20, 31, 55], [32, 22, 50]];
+const W = 7;
+const D = 4;
 
-export function MarkShapes() {
-  const id = useId().replace(/:/g, '');
+export function MarkShapes({ id = 'kk' }: { id?: string }) {
   return (
     <>
       <defs>
-        <linearGradient id={`${id}f`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor={BRAND.gold300} />
+        <linearGradient id={`${id}-f`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={BRAND.gold400} />
           <stop offset="1" stopColor={BRAND.gold500} />
         </linearGradient>
-        <clipPath id={`${id}c`}>
-          <path transform={GRAIN_TRANSFORM} d={GRAIN} />
-        </clipPath>
+        <linearGradient id={`${id}-s`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#E8950A" />
+          <stop offset="1" stopColor={BRAND.gold600} />
+        </linearGradient>
       </defs>
-      <g clipPath={`url(#${id}c)`}>
-        {BAR_X.map((x, i) => (
-          <g key={x} className="mark-bar" style={{ animationDelay: `${i * 70}ms` }}>
-            <rect x={x} y="7" width={BAR_W} height="50" fill={`url(#${id}f)`} />
-            <path d={`M${x + BAR_W} 7V57H${(x + BAR_W * 0.45).toFixed(2)}Z`} fill={BRAND.gold600} opacity="0.3" />
-          </g>
-        ))}
+      {BARS.map(([x, t, b], i) => (
+        <g key={i} className="mark-bar" style={{ animationDelay: `${i * 70}ms` }}>
+          <path d={`M${x} ${t}h${W}v${b - t}h-${W}z`} fill={`url(#${id}-f)`} />
+          <path d={`M${x + W} ${t}v${b - t}h-${W}z`} fill="#000" opacity="0.1" />
+          <path d={`M${x} ${t}l${D} -${D}h${W}l-${D} ${D}z`} fill={BRAND.gold300} />
+          <path d={`M${x + W} ${t}l${D} -${D}v${b - t}l-${D} ${D}z`} fill={`url(#${id}-s)`} />
+        </g>
+      ))}
+      <g className="mark-bar" style={{ animationDelay: '210ms' }}>
+        <path d="M45 44V19L51 12V32z" fill={`url(#${id}-f)`} />
+        <path d="M51 32V12L45 44z" fill="#000" opacity="0.1" />
       </g>
+      <circle cx="52.6" cy="9.4" r="2.4" fill={BRAND.gold400} className="logo-dot" />
     </>
   );
 }
 
 export function LogoMark({ size = 30, tile = false }: { size?: number; tile?: boolean }) {
   return (
-    <svg width={size} height={size} viewBox={tile ? '0 0 64 64' : '7 7 50 50'} aria-hidden="true" className="logo-mark">
+    <svg width={size} height={size} viewBox={tile ? '0 0 64 64' : '5 5 54 54'} aria-hidden="true" className="logo-mark">
       {tile && <rect width="64" height="64" rx="14" fill={BRAND.ink900} />}
-      {tile ? <g transform="translate(32 32) scale(0.8) translate(-32 -32)"><MarkShapes /></g> : <MarkShapes />}
+      <MarkShapes />
     </svg>
   );
 }

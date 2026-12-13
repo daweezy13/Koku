@@ -1,11 +1,11 @@
 # Koku brand
 
 ## Logo
-A bar chart inside a grain of rice: four gold bars clipped to a tilted rice grain,
-rising left to right. A koku is a measure of rice. Files: `public/koku-mark.svg`
-(mark on its navy tile), `public/favicon.svg` and `src/components/Logo.tsx` (the mark
-in code). The wordmark is "koku" in lowercase Geist SemiBold. Keep the mark on
-Ink 900 or darker.
+Three gold bars rising to a price line that ends in a live dot. The bars taper at
+both ends so the whole mark reads as a grain of rice (a koku is a measure of rice).
+Files: `public/koku-mark.svg` (mark on its navy tile), `public/favicon.svg` and
+`src/components/Logo.tsx` (the mark in code). The wordmark is "koku" in lowercase
+Geist SemiBold. Keep the mark on Ink 900 or darker.
 
 ## Palette
 Navy for surfaces, gold for the one thing that matters on each screen, ivory for text.

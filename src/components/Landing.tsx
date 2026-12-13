@@ -50,8 +50,8 @@ export default function Landing({ onOpen, onDemo, onSignIn, busy, onTour, profil
           </div>
           <p className="hero-note">One free signature proves the wallet is yours. Koku never asks for a transaction and can’t move funds.</p>
           <div className="hero-links">
-            <button className="link-btn" onClick={onTour}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M10 8.5l5.5 3.5-5.5 3.5z" fill="currentColor" stroke="none" /></svg>
+            <button className="tour-pill" onClick={onTour}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M10 8.5l5.5 3.5-5.5 3.5z" fill="currentColor" stroke="none" /></svg>
               Take the 30-second tour
             </button>
           </div>

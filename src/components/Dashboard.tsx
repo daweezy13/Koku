@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { SERIES_COLORS } from '../lib/brand';
 import type { useKoku, Analysis, BenchmarkResult } from '../lib/useKoku';
 import { WINDOWS, YOU_COLOR, type WindowDays } from '../lib/benchmarks';
 import { amount, pct, price, shortAddress, signedUsd, tone, usd } from '../lib/format';
 import { useCountUp } from '../lib/useCountUp';
 import RaceChart from './RaceChart';
+import Compare from './Compare';
+import { useCompare, useCompareList } from '../lib/compare';
 import PaperHands, { paperScore, useRegretSummary } from './PaperHands';
 import Rivals from './Rivals';
 import { useRegret, useRivals } from '../lib/useExtras';
@@ -12,6 +14,7 @@ import type { RegretSummary } from '../lib/regret';
 import { isStable } from '../lib/analytics';
 
 type State = ReturnType<typeof useKoku>;
+const NONE: never[] = [];
 
 export const TABS = [
   { id: 'overview', label: 'Overview', title: 'Overview', blurb: 'Where your portfolio stands today, and where to look next.' },
@@ -36,6 +39,14 @@ export default function Dashboard({ address, days, onDays, tab, onTab, state }: 
   const regret = useRegret(status === 'ready' ? address : null);
   const summary = useRegretSummary(regret.data, portfolio?.holdings);
   const rivals = useRivals(address, portfolio);
+  const compareList = useCompareList();
+  const compareEntries = useMemo(() => compareList.entries.filter((e) => e.address !== address), [compareList.entries, address]);
+  const chartDates = useMemo(() => analysis?.chart.map((r) => r.date) ?? null, [analysis]);
+  // Compared wallets load only once someone opens the Benchmarks tab.
+  const [benchSeen, setBenchSeen] = useState(tab === 'benchmarks');
+  useEffect(() => { if (tab === 'benchmarks') setBenchSeen(true); }, [tab]);
+  const compare = useCompare(benchSeen ? compareEntries : NONE, days, chartDates);
+  const raceExtra = useMemo(() => compare.lines.filter((l) => l.stats), [compare.lines]);
 
   const go = useCallback((t: TabId) => {
     onTab(t);
@@ -92,7 +103,7 @@ export default function Dashboard({ address, days, onDays, tab, onTab, state }: 
           <div className="stack">
             <section className={`card ${historyLoading ? 'is-refreshing' : ''}`}>
               <CardHead title="The race" note={`$100 in each at the start of ${win.long}, holding today’s quantities the whole time.`} />
-              <RaceChart rows={analysis.chart} />
+              <RaceChart rows={analysis.chart} extra={raceExtra} />
               <MissingNote analysis={analysis} />
               {analysis.coveragePct < 99.5 && (
                 <p className="footnote">
@@ -101,6 +112,16 @@ export default function Dashboard({ address, days, onDays, tab, onTab, state }: 
                 </p>
               )}
             </section>
+            <Compare
+              analysis={analysis}
+              windowLong={win.long}
+              own={address}
+              entries={compareEntries}
+              lines={compare.lines}
+              state={compare.state}
+              onAdd={compareList.add}
+              onRemove={compareList.remove}
+            />
             <div className="grid-2">
               <RiskPanel analysis={analysis} concentration={concentration} />
               <Movers analysis={analysis} windowLong={win.long} />

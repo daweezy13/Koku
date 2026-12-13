@@ -23,7 +23,9 @@ export const BRAND = {
   champagne: '#E6DAB4', // gold the metal (PAXG)
   ember: '#FF8A4C', // Bitcoin
   sky: '#7FA8FF', // S&P 500
-  lilac: '#B49CFF', // extra series
+  lilac: '#B49CFF', // extra series, first compared wallet
+  mint: '#63D7CF', // second compared wallet
+  rose: '#F28DB8', // third compared wallet
 } as const;
 
 /** Order for categorical series such as the holdings donut. */

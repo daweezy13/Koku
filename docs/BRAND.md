@@ -32,7 +32,9 @@ benchmarks use data colours that never compete with it.
 | Gold (PAXG) benchmark | Champagne | `#E6DAB4` |
 | Bitcoin benchmark | Ember | `#FF8A4C` |
 | S&P 500 benchmark | Sky | `#7FA8FF` |
-| Extra series | Lilac | `#B49CFF` |
+| Compared wallet 1, extra series | Lilac | `#B49CFF` |
+| Compared wallet 2 | Mint | `#63D7CF` |
+| Compared wallet 3 | Rose | `#F28DB8` |
 
 The same values live in `src/lib/brand.ts` (for charts and the share card) and as
 CSS variables at the top of `src/styles.css`. Change a colour in all three places.

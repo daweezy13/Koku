@@ -1,4 +1,5 @@
-// GET /api/portfolio?address=<solana address>
+// GET /api/portfolio?address=<solana address>[&lite=1]
+// lite=1 skips the PnL call, for wallets that are only being compared.
 // Holdings from Coingecko's onchain wallet balances endpoint and trading PnL
 // from its wallet PnL endpoint, both on the Solana network.
 import { cg, CoingeckoError, json, SOLANA_ADDRESS } from './_lib/coingecko';
@@ -53,7 +54,9 @@ const num = (s: string | null | undefined): number | null => {
 };
 
 export default async function handler(req: Request): Promise<Response> {
-  const address = new URL(req.url).searchParams.get('address')?.trim() ?? '';
+  const params = new URL(req.url).searchParams;
+  const address = params.get('address')?.trim() ?? '';
+  const lite = params.get('lite') === '1';
   if (!SOLANA_ADDRESS.test(address)) return json({ error: 'That is not a Solana address.' }, 400);
 
   try {
@@ -64,8 +67,10 @@ export default async function handler(req: Request): Promise<Response> {
         reserve_in_usd_min: 10000, // skip spam tokens with no real liquidity
         per_page: 100,
       }, 60_000),
-      cg<PnlResponse>(`/onchain/wallets/${address}/pnl`, { networks: 'solana', per_page: 100 }, 60_000)
-        .catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'PnL unavailable' })),
+      lite
+        ? Promise.resolve({ error: 'Not requested' } as const)
+        : cg<PnlResponse>(`/onchain/wallets/${address}/pnl`, { networks: 'solana', per_page: 100 }, 60_000)
+          .catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'PnL unavailable' })),
     ]);
 
     const holdings = balances.data.attributes.balances.map((b) => {

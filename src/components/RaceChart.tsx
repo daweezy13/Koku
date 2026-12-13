@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Area,
   CartesianGrid,
@@ -13,18 +13,27 @@ import {
 import type { ChartRow } from '../lib/useKoku';
 import { BENCHMARKS, YOU_COLOR } from '../lib/benchmarks';
 
-type SeriesId = 'you' | 'gold' | 'btc' | 'spx';
+type SeriesId = string;
+interface Series { id: SeriesId; label: string; color: string; bench?: boolean }
 
-const SERIES: { id: SeriesId; label: string; color: string }[] = [
+/** Another wallet's line, rebased to 100 over the same dates as rows. */
+export interface ExtraLine { id: string; label: string; color: string; values: (number | null)[] }
+
+const BASE: Series[] = [
   { id: 'you', label: 'Your portfolio', color: YOU_COLOR },
-  ...BENCHMARKS.map((b) => ({ id: b.id as SeriesId, label: b.label, color: b.color })),
+  ...BENCHMARKS.map((b) => ({ id: b.id, label: b.label, color: b.color, bench: true })),
 ];
 
 const fmtDate = (d: string) =>
   new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
-export default function RaceChart({ rows }: { rows: ChartRow[] }) {
+export default function RaceChart({ rows, extra = [] }: { rows: ChartRow[]; extra?: ExtraLine[] }) {
   const [hidden, setHidden] = useState<Set<SeriesId>>(new Set());
+  const SERIES: Series[] = useMemo(() => [BASE[0], ...extra.map((e) => ({ id: e.id, label: e.label, color: e.color })), ...BASE.slice(1)], [extra]);
+  const data = useMemo(
+    () => (extra.length ? rows.map((r, i) => ({ ...r, ...Object.fromEntries(extra.map((e) => [e.id, e.values[i] ?? null])) })) : rows),
+    [rows, extra],
+  );
   const toggle = (id: SeriesId) =>
     setHidden((h) => {
       const next = new Set(h);
@@ -48,7 +57,7 @@ export default function RaceChart({ rows }: { rows: ChartRow[] }) {
         <span className="legend-note">$100 at the start of the window</span>
       </div>
       <ResponsiveContainer width="100%" height={340}>
-        <ComposedChart data={rows} margin={{ top: 10, right: 8, left: -12, bottom: 0 }}>
+        <ComposedChart data={data} margin={{ top: 10, right: 8, left: -12, bottom: 0 }}>
           <defs>
             <linearGradient id="youFill" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor={YOU_COLOR} stopOpacity={0.28} />
@@ -73,12 +82,12 @@ export default function RaceChart({ rows }: { rows: ChartRow[] }) {
             width={56}
           />
           <ReferenceLine y={100} stroke="rgba(255,255,255,0.18)" strokeDasharray="3 4" />
-          <Tooltip content={<ChartTooltip />} cursor={{ stroke: 'rgba(255,255,255,0.15)' }} />
+          <Tooltip content={<ChartTooltip series={SERIES} />} cursor={{ stroke: 'rgba(255,255,255,0.15)' }} />
           {!hidden.has('you') && (
             <Area type="monotone" dataKey="you" stroke="none" fill="url(#youFill)" connectNulls isAnimationActive={false} />
           )}
           {SERIES.filter((s) => s.id !== 'you' && !hidden.has(s.id)).map((s) => (
-            <Line key={s.id} type="monotone" dataKey={s.id} stroke={s.color} strokeWidth={1.6} dot={false} connectNulls strokeOpacity={0.85} />
+            <Line key={s.id} type="monotone" dataKey={s.id} stroke={s.color} strokeWidth={s.bench ? 1.6 : 2} dot={false} connectNulls strokeOpacity={s.bench ? 0.85 : 0.95} />
           ))}
           {!hidden.has('you') && (
             <Line type="monotone" dataKey="you" stroke={YOU_COLOR} strokeWidth={2.6} dot={false} connectNulls />
@@ -91,7 +100,7 @@ export default function RaceChart({ rows }: { rows: ChartRow[] }) {
 
 interface TooltipPayload { dataKey: string; value: number | null }
 
-function ChartTooltip({ active, payload, label }: { active?: boolean; payload?: TooltipPayload[]; label?: string }) {
+function ChartTooltip({ active, payload, label, series }: { active?: boolean; payload?: TooltipPayload[]; label?: string; series: Series[] }) {
   if (!active || !payload?.length || !label) return null;
   const seen = new Set<string>();
   const rows = payload.filter((p) => p.value !== null && !seen.has(p.dataKey) && seen.add(p.dataKey));
@@ -100,7 +109,8 @@ function ChartTooltip({ active, payload, label }: { active?: boolean; payload?: 
     <div className="chart-tooltip">
       <div className="tt-date">{fmtDate(label)}</div>
       {rows.map((p) => {
-        const s = SERIES.find((x) => x.id === p.dataKey)!;
+        const s = series.find((x) => x.id === p.dataKey);
+        if (!s) return null;
         const v = p.value as number;
         return (
           <div key={p.dataKey} className="tt-row">

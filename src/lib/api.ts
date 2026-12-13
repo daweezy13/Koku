@@ -45,8 +45,8 @@ async function get<T>(url: string): Promise<T> {
   return body as T;
 }
 
-export const fetchPortfolio = (address: string) =>
-  get<ApiPortfolio>(`/api/portfolio?address=${encodeURIComponent(address)}`);
+export const fetchPortfolio = (address: string, lite = false) =>
+  get<ApiPortfolio>(`/api/portfolio?address=${encodeURIComponent(address)}${lite ? '&lite=1' : ''}`);
 
 export const fetchHistory = (keys: string[], days: number) =>
   get<ApiHistory>(`/api/history?days=${days}&keys=${keys.map(encodeURIComponent).join(',')}`);

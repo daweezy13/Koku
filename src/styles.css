@@ -17,6 +17,9 @@
   --champagne: #e6dab4;
   --ember: #ff8a4c;
   --sky: #7fa8ff;
+  --lilac: #b49cff;
+  --mint: #63d7cf;
+  --rose: #f28db8;
 
   --bg: var(--ink-950);
   --bg-2: var(--ink-900);
@@ -768,3 +771,39 @@ body.locked { overflow: hidden; }
 .sample-note { margin: 4px 0 18px; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(255, 197, 61, 0.22); background: rgba(255, 197, 61, 0.06); font-size: 13px; line-height: 1.55; color: var(--text-2); }
 .score-missing { margin: 6px 0 0; font-size: 12px; color: var(--text-3); }
 .stat.faint b { opacity: 0.45; }
+
+/* Compare: the standings */
+.standings { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 4px; }
+.standings li {
+  display: grid; grid-template-columns: 22px minmax(0, 200px) 1fr 72px 24px; gap: 12px; align-items: center;
+  padding: 8px 10px; border-radius: 12px; border: 1px solid transparent; font-size: 13px;
+  animation: rise 0.35s var(--ease) both; transition: background 0.2s, border-color 0.2s;
+}
+.standings li:hover { background: var(--surface); border-color: var(--line); }
+.standings li.is-you { background: rgba(var(--gold-rgb), 0.06); border-color: rgba(var(--gold-rgb), 0.22); }
+.standings li.is-bench { color: var(--text-2); }
+.standings .place { font: 500 12px var(--mono); color: var(--text-3); text-align: center; }
+.standings .who-cell { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.standings .who-cell i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.standings .who-cell > span { display: grid; min-width: 0; }
+.standings .who-cell b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.standings .is-bench .who-cell b { font-weight: 500; }
+.standings .who-cell small { font: 11px var(--mono); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.icon-btn {
+  width: 24px; height: 24px; border-radius: 8px; border: 1px solid transparent; background: none; cursor: pointer;
+  color: var(--text-3); font-size: 16px; line-height: 1; transition: color 0.2s, background 0.2s, border-color 0.2s;
+}
+.icon-btn:hover { color: var(--text); background: var(--surface-2); border-color: var(--line-2); }
+.compare-add { display: flex; gap: 8px; flex-wrap: wrap; }
+.compare-add input {
+  flex: 1 1 260px; padding: 9px 12px; border-radius: 12px; outline: none; font: 13px var(--mono); color: var(--text);
+  background: rgba(3, 6, 12, 0.45); border: 1px solid var(--line-2); transition: border-color 0.2s, box-shadow 0.2s;
+}
+.compare-add input.compare-name { flex: 0 1 170px; font-family: var(--sans); }
+.compare-add input:focus { border-color: rgba(var(--gold-rgb), 0.55); box-shadow: 0 0 0 4px rgba(var(--gold-rgb), 0.1); }
+.compare-add input::placeholder { color: var(--text-3); font-family: var(--sans); }
+.compare .form-error { margin: 8px 2px 0; }
+@media (max-width: 760px) {
+  .standings li { grid-template-columns: 18px minmax(0, 1fr) 64px 24px; }
+  .standings .bar-wrap { display: none; }
+}

@@ -25,6 +25,7 @@ describe('rankAgainst', () => {
     const rank = rankAgainst('ME', { ...mine, realizedUsd: 10 }, field);
     expect(rank.outliers).toBe(1);
     expect(rank.buyersCompared).toBe(3);
+    expect(rank.medianAvgBuyUsd).toBe(0.02); // median of the 3 compared, not of all 4
     expect(rank.profitRank).toBe(5);
     expect(rank.inTop).toBe(true);
   });

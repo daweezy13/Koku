@@ -42,11 +42,12 @@ _Add 2–4 screenshots or GIFs to `docs/` and link them here._
 
 ### Method, stated plainly
 
-- **Today's amounts held fixed.** The chart answers "if I had held exactly this portfolio for the whole window, how would it have done?" It does not reconstruct past trades. Realized and unrealized PnL from Coingecko's onchain PnL endpoint are shown separately.
+- **Today's amounts held fixed.** The chart answers "if I had held exactly this portfolio for the whole window, how would it have done?" It does not reconstruct past trades. Realized PnL from Coingecko's onchain PnL endpoint is shown separately, with unrealized PnL counted only on coins the wallet holds today.
 - **No backfilling.** A token with no price on the window's first day is left out of the replay rather than guessed at, and the chart says what share of the portfolio it covers.
 - **Benchmarks:** Gold is PAX Gold (`pax-gold`), Bitcoin is `bitcoin`, and the S&P 500 is SPYx (`sp500-xstock`), the tokenized S&P 500 tracker, so all three are priced from the same Coingecko source as the portfolio.
-- **Paper hands:** a swap from a token into SOL or a stablecoin is a sell, the reverse is a buy. "At the top" values each sale at the highest daily high after it. Anomalous trades flagged by Coingecko are skipped.
-- **Ladders:** each rung sells a quarter of what was bought, at that multiple of the average entry price, on the first day the daily high reaches it; the last quarter is held at today's price. "Actual" is what you sold since your first buy plus what you hold today.
+- **Exits:** a swap from a token into SOL or a stablecoin is a sell, the reverse is a buy. Buys and sells of the same coin on the same UTC day are netted, so round trips don't count as exits. "At the top" values each sale at the highest daily high from the day after it. Anomalous trades flagged by Coingecko are skipped. Very active wallets return more swaps than one read covers, so Koku samples each window and says how many days the sample spans.
+- **Ladders:** each rung sells a quarter of what was bought, at that multiple of the average entry price, on the first day the daily high reaches it; the last quarter is held at today's price. "Actual" is what you got for the same tokens: your sales after the first buy, up to the amount bought, plus whatever of it you still hold at today's price.
+- **Leaderboard:** your rank is by realized profit against Coingecko's top traders for each of your biggest coins. Entry prices more than 10x from the median are left out of the price comparison.
 - **Stats:** daily simple returns, volatility annualized with √365, Sharpe with a 0% risk-free rate, beta and correlation over days both series have.
 
 ## How Coingecko API is used

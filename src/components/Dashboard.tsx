@@ -662,7 +662,11 @@ function Pnl({ state }: { state: State }) {
       <CardHead title="Trading PnL" note="Coingecko’s read of your swaps on Solana" />
       <div className="pnl-top">
         <Big label="Realized, all time" value={pnl.realizedUsd} />
-        <Big label="Unrealized on what you hold" value={unrealizedHeld} />
+        <Big
+          label="Unrealized on what you hold"
+          value={unrealizedHeld}
+          hint={unrealizedHeld === null ? 'Not in Coingecko’s PnL list for this wallet' : undefined}
+        />
       </div>
       <PnlList title="Best trades" rows={best} />
       {worst.length > 0
@@ -677,11 +681,12 @@ function Pnl({ state }: { state: State }) {
   );
 }
 
-function Big({ label, value }: { label: string; value: number | null }) {
+function Big({ label, value, hint }: { label: string; value: number | null; hint?: string }) {
   return (
     <div className="big">
       <span>{label}</span>
       <b className={tone(value)}>{signedUsd(value)}</b>
+      {hint && <small className="big-hint">{hint}</small>}
     </div>
   );
 }

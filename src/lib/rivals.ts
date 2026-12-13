@@ -51,7 +51,8 @@ export function rankAgainst(me: string, mine: ApiPnlToken, rivals: ApiRival[]): 
     myRealizedUsd: myRealized,
     myAvgBuyUsd: myBuy,
     best,
-    medianAvgBuyUsd: median,
+    // Median of the traders actually compared, so it agrees with cheaperThan.
+    medianAvgBuyUsd: medianOf(buyers.map((r) => r.avgBuyUsd as number)),
   };
 }
 

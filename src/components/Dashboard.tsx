@@ -790,7 +790,7 @@ function PositionDetail({ p, color, windowLong, regret, regretLoading, prices, d
     { label: windowLong.replace(/^the l/, 'L'), value: <span className={tone(p.windowReturnPct)}>{p.windowReturnPct !== null ? pct(p.windowReturnPct) : '—'}</span> },
     { label: 'Unrealized PnL', value: <span className={tone(p.unrealizedUsd)}>{signedUsd(p.unrealizedUsd)}</span> },
     { label: 'Realized PnL', value: <span className={tone(p.realizedUsd)}>{signedUsd(p.realizedUsd)}</span> },
-    { label: 'Trades', value: t ? `${t.buys} buy${t.buys === 1 ? '' : 's'} · ${t.sells} sell${t.sells === 1 ? '' : 's'}${regret?.partial ? ' found' : ''}` : regretLoading ? 'Loading' : 'None found' },
+    { label: 'Trades', value: t ? `${t.buys} buy${t.buys === 1 ? '' : 's'}, ${t.sells} sell${t.sells === 1 ? '' : 's'}` : regretLoading ? 'Loading' : 'None found' },
     { label: regret?.partial ? 'First buy found' : 'Holding since', value: heldLabel },
   ];
   return (

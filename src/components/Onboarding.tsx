@@ -23,7 +23,7 @@ const STEPS = [
   {
     kicker: 'Benchmarks',
     title: <>Measured against the <em>market</em>.</>,
-    text: 'Koku races your portfolio against gold, Bitcoin and the S&P 500 from the same starting point, so you can see whether your picks beat the obvious alternatives.',
+    text: 'Koku puts your portfolio beside gold, Bitcoin and the S&P 500 from the same starting point, so you can see in hindsight whether your picks beat the obvious alternatives.',
   },
   {
     kicker: 'Exits',

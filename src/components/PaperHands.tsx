@@ -44,6 +44,9 @@ export default function PaperHands({ regret, summary, holdings }: Props) {
     [tokens, rungs, heldNow],
   );
   const ladderTotal = ladders.reduce((s, l) => s + l.edgeUsd, 0);
+  // How many coins the plan could be replayed on at all, before the ranking and the row limit.
+  const replayable = useMemo(() => tokens.filter((t) => ladder(t, rungs, heldNow.get(t.mint) ?? 0) !== null).length, [tokens, rungs, heldNow]);
+  const noRung = ladders.length > 0 && ladders.every((l) => l.hits.every((h) => h.at === null));
 
   if (regret.loading) {
     return (
@@ -152,7 +155,8 @@ export default function PaperHands({ regret, summary, holdings }: Props) {
           <div className="ladder-head">
             <div>
               <h3>What if you’d sold in stages?</h3>
-              <p className="muted">Sell a quarter at each multiple of your average entry price and keep the last quarter, compared with what you actually did. {ladders.length === 1 ? `Shown for ${ladders[0].symbol}, the coin where the trade data is complete enough to compare.` : `Shown for the ${ladders.length} coins where it mattered most.`}</p>
+              <p className="muted">Sell a quarter at each multiple of your average entry price and keep the last quarter, compared with what you actually did. {ladders.length < replayable ? `Shown for the ${ladders.length === 1 ? 'coin' : `${ladders.length} coins`} where it mattered most.` : ''}</p>
+              <p className="muted">Koku could replay {replayable} of the {tokens.length} coin{tokens.length === 1 ? '' : 's'} in the trades it read. A coin is left out when its buys fall outside those trades, it has no daily price after the last buy, or under half of what was bought can be traced to a sale or to what you hold now.</p>
             </div>
             <div className="pills" role="tablist" aria-label="Exit plan">
               {LADDERS.map((l) => (
@@ -164,6 +168,7 @@ export default function PaperHands({ regret, summary, holdings }: Props) {
           </div>
           <p className="ladder-total">
             {ladders.length === 1 ? 'On this coin' : `Across these ${ladders.length} coins`}, this plan would have left you <b className={ladderTotal >= 0 ? 'up' : 'down'}>{usd(Math.abs(ladderTotal), { compact: true })}</b> {ladderTotal >= 0 ? 'better off' : 'worse off'} than your actual trades.
+            {noRung && ' No rung was reached, so the plan would simply have held to today.'}
           </p>
           <div className="rungs">
             {ladders.map((l) => (

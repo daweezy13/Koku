@@ -4,20 +4,37 @@
 // the app writes, which holds numbers only: no address, no holdings.
 
 import { CG_SYMBOL } from './cgSymbol';
+import { verdictLine, verdictShort } from '../../src/lib/wording';
 
 export interface CardInput {
   days: number;
   you: number;
-  edges: { id: 'gold' | 'btc' | 'spx'; label: string; color: string; pts: number | null }[];
+  edges: { id: 'gold' | 'btc' | 'spx'; label: string; inSentence: string; color: string; pts: number | null }[];
   paperHandsUsd: number | null;
 }
 
 const WINDOW_LABEL: Record<number, string> = { 30: '30 days', 90: '90 days', 180: '6 months', 365: '12 months' };
+// One slot per sector. `x` is the query parameter naming a swapped-in reference.
 const EDGES = [
-  { id: 'gold', label: 'Gold', color: '#e6dab4' },
-  { id: 'btc', label: 'Bitcoin', color: '#ff8a4c' },
-  { id: 'spx', label: 'S&P 500', color: '#7fa8ff' },
+  { id: 'gold', x: 'gx', label: 'Gold', inSentence: 'gold', color: '#e6dab4' },
+  { id: 'btc', x: 'bx', label: 'Bitcoin', inSentence: 'Bitcoin', color: '#ff8a4c' },
+  { id: 'spx', x: 'sx', label: 'S&P 500', inSentence: 'the S&P\u00a0500', color: '#7fa8ff' },
 ] as const;
+
+/**
+ * The other references a slot can hold, by the code the app puts in the link.
+ * Mirrors SECTORS in src/lib/benchmarks.ts (a test keeps the two in step); kept
+ * here so the edge function doesn't pull in browser code.
+ */
+export const SWAPS: Record<(typeof EDGES)[number]['id'], Record<string, { label: string; inSentence: string }>> = {
+  gold: { silver: { label: 'Silver', inSentence: 'silver' }, oil: { label: 'Oil', inSentence: 'oil' } },
+  btc: { eth: { label: 'Ethereum', inSentence: 'Ethereum' }, sol: { label: 'Solana', inSentence: 'Solana' } },
+  spx: {
+    ndx: { label: 'Nasdaq', inSentence: 'the Nasdaq' },
+    nvda: { label: 'Nvidia', inSentence: 'Nvidia' },
+    tsla: { label: 'Tesla', inSentence: 'Tesla' },
+  },
+};
 
 // Brand palette (docs/BRAND.md).
 const UP = '#5ed4a0';
@@ -39,7 +56,10 @@ export function parseCard(params: URLSearchParams): CardInput | null {
   return {
     days: WINDOW_LABEL[d] ? d : 90,
     you,
-    edges: EDGES.map((e) => ({ ...e, pts: num(params.get(e.id), -1_000_000, 1_000_000) })),
+    edges: EDGES.map((e) => {
+      const swap = SWAPS[e.id][params.get(e.x) ?? ''];
+      return { id: e.id, color: e.color, label: swap?.label ?? e.label, inSentence: swap?.inSentence ?? e.inSentence, pts: num(params.get(e.id), -1_000_000, 1_000_000) };
+    }),
     paperHandsUsd: num(params.get('ph'), -1e12, 1e12),
   };
 }
@@ -95,28 +115,26 @@ export async function loadCardFonts(text: string): Promise<{ name: string; data:
   return loaded.filter((f): f is NonNullable<typeof f> => f !== null);
 }
 
-const NAME_IN_SENTENCE: Record<CardInput['edges'][number]['id'], string> = { gold: 'gold', btc: 'Bitcoin', spx: 'the S&P\u00a0500' };
-const list = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+const split = (c: CardInput) => ({
+  ahead: c.edges.filter((e) => e.pts !== null && e.pts > 0).map((e) => e.inSentence),
+  behind: c.edges.filter((e) => e.pts !== null && e.pts <= 0).map((e) => e.inSentence),
+});
+const names = (c: CardInput) => {
+  const xs = c.edges.map((e) => e.inSentence);
+  return `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`;
+};
 
 export function cardSentence(c: CardInput): string {
-  const beat = c.edges.filter((e) => e.pts !== null && e.pts > 0).map((e) => NAME_IN_SENTENCE[e.id]);
-  const lost = c.edges.filter((e) => e.pts !== null && e.pts <= 0).map((e) => NAME_IN_SENTENCE[e.id]);
-  if (!beat.length && !lost.length) return 'Raced against gold, Bitcoin and the S&P 500.';
-  if (!lost.length) return `Beat ${list(beat)}.`;
-  if (!beat.length) return `Trailed ${list(lost)}.`;
-  return `Beat ${list(beat)}. Trailed ${list(lost)}.`;
+  const { ahead, behind } = split(c);
+  return verdictLine(c.you, ahead, behind, 'It') || `Measured against ${names(c)}.`;
 }
 
 export type CardTheme = 'night' | 'gold';
 
 /** The verdict in a few words: the card's one clear takeaway. */
 export function cardHeadline(c: CardInput): string {
-  const counted = c.edges.filter((e) => e.pts !== null);
-  const beat = counted.filter((e) => (e.pts as number) > 0).map((e) => NAME_IN_SENTENCE[e.id]);
-  if (!counted.length) return 'Raced gold, Bitcoin and the S&P 500';
-  if (beat.length === counted.length) return counted.length === 3 ? 'Beat gold, Bitcoin and the S&P 500' : `Beat ${list(beat)}`;
-  if (!beat.length) return counted.length === 3 ? 'Trailed all three benchmarks' : `Trailed ${list(counted.map((e) => NAME_IN_SENTENCE[e.id]))}`;
-  return `Beat ${list(beat)}`;
+  const { ahead, behind } = split(c);
+  return verdictShort(c.you, ahead, behind) || `Against ${names(c)}`;
 }
 
 // A glossy grain of rice cut by the logo's bar gaps, with its live dot: the
@@ -217,5 +235,5 @@ export function cardTree(c: CardInput, host: string, theme: CardTheme = 'night')
 
 /** Every character the card can draw, so the font subsets cover it. */
 export function cardText(c: CardInput, host: string): string {
-  return `koku SOLANA · LAST ${windowLabel(c.days).toUpperCase()} MY PORTFOLIO BEAT TRAILED Gold Bitcoin S&P 500 – ${cardHeadline(c)} ${cardSentence(c)} Cost of selling early Saved by selling ${host} Data by Coingecko API 0123456789.,+−%$KMB`;
+  return `koku SOLANA · LAST ${windowLabel(c.days).toUpperCase()} MY PORTFOLIO BEAT TRAILED ${c.edges.map((e) => e.label).join(' ')} – ${cardHeadline(c)} ${cardSentence(c)} Cost of selling early Saved by selling ${host} Data by Coingecko API 0123456789.,+−%$KMB`;
 }

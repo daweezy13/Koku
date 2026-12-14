@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { addError, MAX_COMPARE, type CompareEntry, type CompareLine, type CompareState } from '../lib/compare';
 import type { Analysis } from '../lib/useKoku';
 import { YOU_COLOR } from '../lib/benchmarks';
-import { pct, shortAddress, tone } from '../lib/format';
+import { pct, shortAddress, tone, usd } from '../lib/format';
 import { CardHead } from './Dashboard';
 
 interface Row { key: string; label: string; sub?: string; color: string; ret: number | null; you?: boolean; bench?: boolean }
@@ -14,12 +14,14 @@ interface Props {
   entries: CompareEntry[];
   lines: CompareLine[];
   state: CompareState;
+  /** A starting amount, when the person set one: rows then show dollars too. */
+  stake: number | null;
   onAdd: (address: string, label: string) => void;
   onRemove: (address: string) => void;
 }
 
-/** Everyone on the race, ranked by % return over the window, plus the form to add a wallet. */
-export default function Compare({ analysis, windowLong, own, entries, lines, state, onAdd, onRemove }: Props) {
+/** Everyone on the chart, ranked by % return over the window, plus the form to add a wallet. */
+export default function Compare({ analysis, windowLong, own, entries, lines, state, stake, onAdd, onRemove }: Props) {
   const [address, setAddress] = useState('');
   const [label, setLabel] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -58,7 +60,7 @@ export default function Compare({ analysis, windowLong, own, entries, lines, sta
   return (
     <section className="card compare">
       <CardHead
-        title="The standings"
+        title={stake === null ? 'Where each one ended up' : `Where each ${usd(stake)} ended up`}
         note={yourPlace > 0 ? `You’re ${ordinal(yourPlace)} of ${counted.length} over ${windowLong}, by % return.` : `Ranked by % return over ${windowLong}.`}
       />
       <ol className="standings">
@@ -75,7 +77,7 @@ export default function Compare({ analysis, windowLong, own, entries, lines, sta
             <span className="bar-wrap">
               {r.ret !== null && <span className={`bar grow ${r.ret >= 0 ? 'up' : 'down'}`} style={{ width: `${(Math.abs(r.ret) / maxAbs) * 100}%` }} />}
             </span>
-            <span className={`num ${tone(r.ret)}`}>{pct(r.ret)}</span>
+            <span className={`num ${tone(r.ret)}`}>{pct(r.ret)}{stake !== null && r.ret !== null && <small className="num-sub">{usd(stake * (1 + r.ret / 100))}</small>}</span>
             {!r.you && !r.bench
               ? <button className="icon-btn" onClick={() => onRemove(r.key)} aria-label={`Remove ${r.label}`} title="Remove">×</button>
               : <span />}
@@ -101,7 +103,7 @@ export default function Compare({ analysis, windowLong, own, entries, lines, sta
             aria-label="Name for this wallet"
             className="compare-name"
           />
-          <button className="btn btn-ghost sm" type="submit">Add to race</button>
+          <button className="btn btn-ghost sm" type="submit">Add to compare</button>
         </form>
       ) : (
         <p className="footnote">You can compare up to {MAX_COMPARE} wallets. Remove one to add another.</p>

@@ -1,6 +1,6 @@
 import React from 'react';
 import { AbsoluteFill, Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
-import { Background, Em, KokuMark, useRise } from '../components';
+import { Background, Em, EndpointChip, KokuMark, useRise } from '../components';
 import { c, fonts } from '../theme';
 
 const center: React.CSSProperties = {
@@ -11,239 +11,174 @@ const center: React.CSSProperties = {
   textAlign: 'center',
 };
 
-export const Intro: React.FC = () => {
+const clampOpts = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
+
+export type Stake = { label: string; pct: number; color: string };
+
+const money = (v: number) => `$${v.toFixed(2)}`;
+
+/**
+ * The opening: $100 put into each benchmark at the start of the period, and what it is worth now.
+ * One question at a time, each answered by a bar and a figure from the captured app.
+ */
+export const Hindsight: React.FC<{ frames: number; days: number; stakes: Stake[]; questions: React.ReactNode[]; asOf: string }> = ({
+  frames,
+  days,
+  stakes,
+  questions,
+  asOf,
+}) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const eyebrow = useRise(2);
+  // Each stake gets an equal share of the scene, after a short lead.
+  const step = (frames - 20) / stakes.length;
+  const starts = stakes.map((_, i) => Math.round(8 + i * step));
+  const top = Math.max(100, ...stakes.map((s) => 100 + s.pct));
+  const track = 1050;
+
+  return (
+    <AbsoluteFill>
+      <Background />
+      <div style={{ position: 'absolute', left: 150, top: 110, right: 150 }}>
+        <div
+          style={{
+            ...eyebrow,
+            font: `500 20px ${fonts.mono}`,
+            letterSpacing: '0.16em',
+            textTransform: 'uppercase',
+            color: c.gold400,
+          }}
+        >
+          {days} days ago · $100
+        </div>
+        <div style={{ position: 'relative', height: 250, marginTop: 26 }}>
+          {questions.map((q, i) => {
+            const on = spring({ frame: frame - starts[i], fps, config: { damping: 200 }, durationInFrames: 20 });
+            const off = i === questions.length - 1 ? 1 : interpolate(frame, [starts[i + 1] - 8, starts[i + 1]], [1, 0], clampOpts);
+            return (
+              <div
+                key={i}
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  opacity: on * off,
+                  transform: `translateY(${(1 - on) * 26}px)`,
+                  font: `400 112px/1.04 ${fonts.serif}`,
+                  letterSpacing: '-0.03em',
+                  color: c.ivory,
+                }}
+              >
+                {q}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <div style={{ position: 'absolute', left: 150, top: 470, right: 150 }}>
+        {stakes.map((s, i) => {
+          const local = frame - starts[i] - 14;
+          const show = spring({ frame: local, fps, config: { damping: 200 }, durationInFrames: 18 });
+          const grow = interpolate(local, [6, 46], [0, 1], { ...clampOpts, easing: (t) => 1 - (1 - t) ** 3 });
+          const value = 100 + s.pct * grow;
+          const yours = i === stakes.length - 1;
+          return (
+            <div key={s.label} style={{ display: 'flex', alignItems: 'center', height: 112, opacity: show, transform: `translateY(${(1 - show) * 18}px)` }}>
+              <div style={{ width: 300, font: `${yours ? 600 : 500} 36px ${fonts.sans}`, color: yours ? c.gold300 : c.ivory }}>{s.label}</div>
+              <div style={{ position: 'relative', width: track, height: 26, borderRadius: 13, background: 'rgba(160,180,220,0.08)' }}>
+                <div
+                  style={{
+                    width: (track * value) / top,
+                    height: '100%',
+                    borderRadius: 13,
+                    background: s.color,
+                    boxShadow: yours ? `0 0 28px -4px ${s.color}` : undefined,
+                  }}
+                />
+                <div style={{ position: 'absolute', left: (track * 100) / top - 1, top: -14, bottom: -14, borderLeft: `2px dashed ${c.slate500}` }} />
+              </div>
+              <div style={{ flex: 1, textAlign: 'right', font: `500 60px ${fonts.mono}`, letterSpacing: '-0.03em', color: value < 100 ? c.down : c.up }}>
+                {money(value)}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div style={{ position: 'absolute', left: 150, bottom: 56, right: 150, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+        <EndpointChip endpoint={{ source: 'coingecko', call: 'GET /coins/{id}/market_chart' }} note={`daily prices to ${asOf}`} />
+        <div style={{ font: `400 20px ${fonts.sans}`, color: c.slate500 }}>
+          Real figures from the demo wallet on koku-app.vercel.app. The dashed line is the $100 you started with. Not financial advice.
+        </div>
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+/** The name, said once. */
+export const Sting: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const mark = spring({ frame, fps, config: { damping: 12, stiffness: 120 } });
-  const word = spring({ frame: frame - 10, fps, config: { damping: 200 }, durationInFrames: 26 });
-  const tag = useRise(34);
+  const word = spring({ frame: frame - 8, fps, config: { damping: 200 }, durationInFrames: 24 });
+  const tag = useRise(24);
   return (
     <AbsoluteFill style={center}>
-      <Background />
-      <div style={{ display: 'flex', alignItems: 'center', gap: 26 }}>
+      <Background glow={1.3} />
+      <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 26 }}>
         <KokuMark size={150} style={{ transform: `scale(${mark}) rotate(${(1 - mark) * -20}deg)` }} />
-        <div
-          style={{
-            font: `600 150px ${fonts.sans}`,
-            letterSpacing: '-0.045em',
-            color: c.ivory,
-            opacity: word,
-            transform: `translateX(${(1 - word) * -30}px)`,
-            clipPath: `inset(0 ${(1 - word) * 100}% 0 0)`,
-          }}
-        >
+        <div style={{ font: `600 150px ${fonts.sans}`, letterSpacing: '-0.045em', color: c.ivory, opacity: word, clipPath: `inset(0 ${(1 - word) * 100}% 0 0)` }}>
           koku
         </div>
       </div>
-      <div style={{ ...tag, marginTop: 34, font: `400 32px ${fonts.sans}`, color: c.slate300 }}>
-        Your Solana portfolio, against gold, Bitcoin and the S&amp;P 500
+      <div style={{ ...tag, marginTop: 34, font: `400 54px ${fonts.serif}`, letterSpacing: '-0.02em', color: c.ivory }}>
+        Your Solana wallet, in <Em>hindsight</Em>.
       </div>
     </AbsoluteFill>
   );
 };
 
-const Word: React.FC<{ children: React.ReactNode; delay: number }> = ({ children, delay }) => {
-  const s = useRise(delay, 30);
-  return <span style={{ ...s, display: 'inline-block', marginRight: '0.24em' }}>{children}</span>;
-};
-
-export const Question: React.FC = () => {
-  const words: React.ReactNode[] = ['Is', 'your', 'portfolio', <Em key="a" color={c.ivory}>actually</Em>, 'beating', 'the', 'market?'];
-  return (
-    <AbsoluteFill style={center}>
-      <Background />
-      <div
-        style={{
-          maxWidth: 1500,
-          font: `400 128px/1.02 ${fonts.serif}`,
-          letterSpacing: '-0.03em',
-          color: c.ivory,
-        }}
-      >
-        {words.map((w, i) => (
-          <Word key={i} delay={4 + i * 5}>
-            {w}
-          </Word>
-        ))}
-      </div>
-    </AbsoluteFill>
-  );
-};
-
-// Smooth, made-up lines for the title card only. No numbers are shown with them.
-const wave = (i: number, seed: number, wobble: number) =>
-  Math.sin(i / 5 + seed) * wobble + Math.sin(i / 2.3 + seed * 2) * wobble * 0.35;
-
-// Every line starts on the dashed $100 baseline, like the app's race chart.
-const line = (seed: number, drift: number, wobble: number) => {
-  const pts: string[] = [];
-  for (let i = 0; i <= 60; i++) {
-    const x = (i / 60) * 1400;
-    const y = 300 - drift * (i / 60) * 220 - (wave(i, seed, wobble) - wave(0, seed, wobble));
-    pts.push(`${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`);
-  }
-  return pts.join(' ');
-};
-
-const RACE = [
-  { label: 'Your portfolio', color: c.gold400, d: line(1, 0.9, 26), width: 5 },
-  { label: 'Gold', color: c.champagne, d: line(2, 0.35, 8), width: 3 },
-  { label: 'Bitcoin', color: c.ember, d: line(3, 0.6, 20), width: 3 },
-  { label: 'S&P 500', color: c.sky, d: line(4, 0.45, 6), width: 3 },
-];
-
-export const RaceTitle: React.FC = () => {
+const Handset: React.FC<{ src: string; left: number; top: number; delay: number }> = ({ src, left, top, delay }) => {
   const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const rise = spring({ frame: frame - delay, fps, config: { damping: 200 }, durationInFrames: 30 });
+  const w = 372;
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        left,
+        top: top + (1 - rise) * 60,
+        opacity: rise,
+        padding: 11,
+        borderRadius: 56,
+        background: c.ink800,
+        border: `1px solid ${c.line2}`,
+        boxShadow: '0 40px 120px -30px rgba(0,0,0,0.85), 0 0 90px -40px rgba(255,197,61,0.35)',
+      }}
+    >
+      <Img src={staticFile(`screens/${src}`)} style={{ width: w, height: Math.round((w * 844) / 390), borderRadius: 45, display: 'block' }} />
+    </div>
+  );
+};
+
+export const Phone: React.FC = () => {
   const head = useRise(4);
   const sub = useRise(14);
   return (
-    <AbsoluteFill style={{ ...center, justifyContent: 'flex-start', paddingTop: 150 }}>
+    <AbsoluteFill>
       <Background />
-      <div style={{ ...head, font: `400 84px/1.05 ${fonts.serif}`, letterSpacing: '-0.025em', color: c.ivory, maxWidth: 1500 }}>
-        Your balance says what you have.
-        <br />
-        Koku says if you’re <Em>winning</Em>.
+      <div style={{ position: 'absolute', left: 150, top: 380, width: 760 }}>
+        <div style={{ ...head, font: `400 104px/1.02 ${fonts.serif}`, letterSpacing: '-0.03em', color: c.ivory }}>
+          Works on your <Em>phone</Em> too.
+        </div>
+        <div style={{ ...sub, marginTop: 30, font: `400 32px/1.45 ${fonts.sans}`, color: c.slate300 }}>
+          The same five views, laid out for one hand.
+        </div>
       </div>
-      <div style={{ ...sub, marginTop: 30, font: `400 30px ${fonts.sans}`, color: c.slate300 }}>
-        Put $100 in your wallet, gold, Bitcoin and the S&amp;P 500, and watch the race.
-      </div>
-      <svg width={1400} height={420} viewBox="0 0 1400 420" style={{ marginTop: 40, overflow: 'visible' }}>
-        <line x1={0} x2={1400} y1={300} y2={300} stroke="rgba(160,180,220,0.18)" strokeDasharray="6 8" />
-        {RACE.map((r, i) => {
-          const p = interpolate(frame, [20 + i * 6, 120 + i * 6], [0, 1], {
-            extrapolateLeft: 'clamp',
-            extrapolateRight: 'clamp',
-          });
-          return (
-            <path
-              key={r.label}
-              d={r.d}
-              fill="none"
-              stroke={r.color}
-              strokeWidth={r.width}
-              strokeLinecap="round"
-              pathLength={1}
-              strokeDasharray="1 1"
-              strokeDashoffset={1 - p}
-              style={{ filter: i === 0 ? `drop-shadow(0 0 10px ${r.color})` : undefined }}
-            />
-          );
-        })}
-      </svg>
-      <div style={{ display: 'flex', gap: 18, marginTop: 10 }}>
-        {RACE.map((r, i) => (
-          <Chip key={r.label} color={r.color} delay={40 + i * 8}>
-            {r.label}
-          </Chip>
-        ))}
-      </div>
-    </AbsoluteFill>
-  );
-};
-
-const Chip: React.FC<{ color: string; delay: number; children: React.ReactNode }> = ({ color, delay, children }) => {
-  const s = useRise(delay, 14);
-  return (
-    <div
-      style={{
-        ...s,
-        display: 'flex',
-        alignItems: 'center',
-        gap: 12,
-        padding: '12px 22px',
-        borderRadius: 999,
-        border: `1px solid ${c.line2}`,
-        background: c.surface,
-        font: `500 24px ${fonts.sans}`,
-        color: c.ivory,
-      }}
-    >
-      <span style={{ width: 18, height: 4, borderRadius: 2, background: color }} />
-      {children}
-    </div>
-  );
-};
-
-const Pillar: React.FC<{ title: string; body: string; delay: number; icon: React.ReactNode }> = ({
-  title,
-  body,
-  delay,
-  icon,
-}) => {
-  const s = useRise(delay, 30);
-  return (
-    <div
-      style={{
-        ...s,
-        width: 500,
-        padding: '40px 40px 44px',
-        borderRadius: 24,
-        border: `1px solid ${c.line2}`,
-        background: 'linear-gradient(180deg, rgba(140,165,215,0.07), rgba(140,165,215,0.02))',
-        textAlign: 'left',
-      }}
-    >
-      <div style={{ height: 64, display: 'flex', alignItems: 'center' }}>{icon}</div>
-      <div style={{ marginTop: 26, font: `400 44px ${fonts.serif}`, color: c.ivory, letterSpacing: '-0.02em' }}>{title}</div>
-      <div style={{ marginTop: 16, font: `400 24px/1.5 ${fonts.sans}`, color: c.slate300 }}>{body}</div>
-    </div>
-  );
-};
-
-const SolanaGlyph: React.FC = () => (
-  <svg width={64} height={56} viewBox="0 0 64 56">
-    <defs>
-      <linearGradient id="sol" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stopColor="#9945FF" />
-        <stop offset="1" stopColor="#14F195" />
-      </linearGradient>
-    </defs>
-    {[0, 20, 40].map((y, i) => (
-      <path
-        key={y}
-        d={i === 1 ? `M4 ${y + 2} H52 L60 ${y + 14} H12 Z` : `M12 ${y + 2} H60 L52 ${y + 14} H4 Z`}
-        fill="url(#sol)"
-      />
-    ))}
-  </svg>
-);
-
-const LockGlyph: React.FC = () => (
-  <svg width={56} height={60} viewBox="0 0 56 60" fill="none" stroke={c.gold400} strokeWidth={4} strokeLinecap="round">
-    <rect x={6} y={26} width={44} height={30} rx={8} />
-    <path d="M16 26V18a12 12 0 0 1 24 0v8" />
-    <circle cx={28} cy={41} r={3} fill={c.gold400} />
-  </svg>
-);
-
-export const HowItWorks: React.FC = () => {
-  const head = useRise(2);
-  return (
-    <AbsoluteFill style={center}>
-      <Background />
-      <div style={{ ...head, font: `400 84px ${fonts.serif}`, letterSpacing: '-0.025em', color: c.ivory }}>
-        Built on Coingecko and Solana
-      </div>
-      <div style={{ display: 'flex', gap: 36, marginTop: 70 }}>
-        <Pillar
-          delay={12}
-          title="Coingecko API"
-          body="Onchain balances, trades, PnL and top traders, plus daily prices for gold, Bitcoin and the S&P 500."
-          icon={<Img src={staticFile('coingecko-symbol.png')} style={{ height: 64, width: 64 }} />}
-        />
-        <Pillar
-          delay={22}
-          title="Solana"
-          body="Reads any Solana wallet. Sign in with one message signature, never a transaction."
-          icon={<SolanaGlyph />}
-        />
-        <Pillar
-          delay={32}
-          title="Private by default"
-          body="Profiles and saved wallets stay in your browser. Share cards never show your address."
-          icon={<LockGlyph />}
-        />
-      </div>
+      <Handset src="phone.jpg" left={960} top={150} delay={6} />
+      <Handset src="phone-benchmarks.jpg" left={1400} top={96} delay={14} />
     </AbsoluteFill>
   );
 };
@@ -264,7 +199,7 @@ export const Outro: React.FC = () => {
         <div style={{ font: `600 104px ${fonts.sans}`, letterSpacing: '-0.045em', color: c.ivory }}>koku</div>
       </div>
       <div style={{ ...q, marginTop: 36, font: `400 64px ${fonts.serif}`, letterSpacing: '-0.02em', color: c.ivory }}>
-        Find out if you’re <Em>actually</Em> winning.
+        See what your wallet could have <Em>been</Em>.
       </div>
       <div
         style={{

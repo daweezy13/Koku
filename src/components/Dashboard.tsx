@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { SERIES_COLORS } from '../lib/brand';
 import type { useKoku, Analysis, BenchmarkResult } from '../lib/useKoku';
-import { WINDOWS, YOU_COLOR, type WindowDays } from '../lib/benchmarks';
+import { list, parseStake, SECTORS, setReference, setStake, usePrefs, WINDOWS, YOU_COLOR, type WindowDays } from '../lib/benchmarks';
+import { verdictLine } from '../lib/wording';
 import { amount, pct, price, shortAddress, signedUsd, tone, usd } from '../lib/format';
 import { useCountUp } from '../lib/useCountUp';
 import RaceChart from './RaceChart';
@@ -26,7 +27,7 @@ const NONE: never[] = [];
 export const TABS = [
   { id: 'overview', label: 'Overview', title: 'Overview', blurb: 'Where your portfolio stands today, and where to look next.' },
   { id: 'holdings', label: 'Holdings', title: 'Holdings and PnL', blurb: 'What you hold today, and what your trades have made or lost.' },
-  { id: 'benchmarks', label: 'Benchmarks', title: 'The benchmark race', blurb: 'How $100 in your portfolio did against $100 in gold, Bitcoin and the S&P 500, and the risk each one took.' },
+  { id: 'benchmarks', label: 'Benchmarks', title: 'What if you’d held something else?', blurb: 'What the same money would have done elsewhere over the same period, and the risk each choice took.' },
   { id: 'exits', label: 'Exits', title: 'Exit review', blurb: 'Every coin you sold in the last 6 months, valued today and at its later peak, plus how an exit plan would have done.' },
   { id: 'leaderboard', label: 'Leaderboard', title: 'You vs the top traders', blurb: 'How you rank against the 50 most profitable wallets on the coins you’ve bought the most of.' },
 ] as const;
@@ -43,6 +44,7 @@ interface Props {
 
 export default function Dashboard({ address, days, onDays, tab, onTab, state }: Props) {
   const { status, error, portfolio, holdings, analysis, historyLoading, concentration } = state;
+  const prefs = usePrefs();
   // Held coins (not SOL or stablecoins), so Holdings can show their trades too.
   const heldMints = useMemo(
     () => (portfolio?.holdings ?? [])
@@ -82,7 +84,7 @@ export default function Dashboard({ address, days, onDays, tab, onTab, state }: 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
-      if (e.metaKey || e.ctrlKey || e.altKey || el?.closest('input, textarea, [contenteditable]')) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || el?.closest('input, textarea, select, [contenteditable]')) return;
       const i = Number(e.key) - 1;
       if (i >= 0 && i < TABS.length) go(TABS[i].id);
     };
@@ -129,12 +131,18 @@ export default function Dashboard({ address, days, onDays, tab, onTab, state }: 
         {tab === 'benchmarks' && (analysis ? (
           <div className="stack">
             <div className="window-bar">
-              <p>Choose a period. It applies to the race and everything below.</p>
+              <p>Choose a period and what to compare against. Both apply to everything below.</p>
               {picker}
             </div>
+            <ReferenceBar startValue={startValue(holdings, analysis)} />
             <section className={`card ${historyLoading ? 'is-refreshing' : ''}`}>
-              <CardHead title="The race" note={`$100 in each at the start of ${win.long}, based on what you hold today.`} />
-              <RaceChart rows={analysis.chart} extra={raceExtra} title={`Your portfolio vs gold, Bitcoin and the S&P 500 over ${win.long}`} />
+              <CardHead
+                title="The same start, in hindsight"
+                note={prefs.stake === null
+                  ? `How each has changed since the start of ${win.long}, based on what you hold today.`
+                  : `${usd(prefs.stake)} in each at the start of ${win.long}, based on what you hold today.`}
+              />
+              <RaceChart rows={analysis.chart} extra={raceExtra} references={prefs.benchmarks} stake={prefs.stake} title={`Your portfolio vs ${list(prefs.benchmarks.map((b) => b.inSentence))} over ${win.long}`} />
               <ActualReturn analysis={analysis} days={days} holdings={portfolio.holdings} regret={regret.data} regretFailed={!!regret.error} windowLong={win.long} />
               <MissingNote analysis={analysis} />
               {analysis.coveragePct < 99.5 && (
@@ -151,6 +159,7 @@ export default function Dashboard({ address, days, onDays, tab, onTab, state }: 
               entries={compareEntries}
               lines={compare.lines}
               state={compare.state}
+              stake={prefs.stake}
               onAdd={compareList.add}
               onRemove={compareList.remove}
             />
@@ -287,6 +296,53 @@ function Arrow({ back }: { back?: boolean }) {
   );
 }
 
+/** What the portfolio held today was worth on the first day of the window. */
+function startValue(holdings: { valueUsd: number | null }[], analysis: Analysis | null): number | null {
+  const now = holdings.reduce((s, h) => s + (h.valueUsd ?? 0), 0);
+  const ret = analysis?.you?.totalReturnPct;
+  return ret === undefined || ret <= -100 || now <= 0 ? null : now / (1 + ret / 100);
+}
+
+/** Swap each sector's reference, and optionally set a starting amount to see dollars instead of percentages. */
+function ReferenceBar({ startValue: then }: { startValue: number | null }) {
+  const { choice, stake } = usePrefs();
+  const [draft, setDraft] = useState('');
+  useEffect(() => { setDraft(stake === null ? '' : String(Math.round(stake * 100) / 100)); }, [stake]);
+  return (
+    <div className="ref-bar">
+      {SECTORS.map((s) => (
+        <label key={s.slot} className="ref-field" style={{ ['--accent' as string]: s.color }}>
+          <span className="ref-label"><i />{s.label}</span>
+          <select value={choice[s.slot]} onChange={(e) => setReference(s.slot, e.target.value)}>
+            {s.options.map((o) => <option key={o.ref} value={o.ref}>{o.label}</option>)}
+          </select>
+        </label>
+      ))}
+      <label className="ref-field ref-stake">
+        <span className="ref-label">Starting amount <small>optional</small></span>
+        <span className="stake-input">
+          <b>$</b>
+          <input
+            inputMode="decimal"
+            placeholder="e.g. 1,000"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={(e) => setStake(parseStake(e.target.value))}
+            onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
+            aria-label="Starting amount in dollars"
+          />
+        </span>
+      </label>
+      <div className="ref-actions">
+        {then !== null && then >= 1 && Math.round(then) !== stake && (
+          <button className="link-btn tight" onClick={() => setStake(Math.round(then))}>Use this portfolio’s value then ({usd(Math.round(then))})</button>
+        )}
+        {stake !== null && <button className="link-btn tight" onClick={() => setStake(null)}>Back to percentages</button>}
+      </div>
+    </div>
+  );
+}
+
 function WindowPicker({ days, onDays }: { days: WindowDays; onDays: (d: WindowDays) => void }) {
   return (
     <div className="pills" role="radiogroup" aria-label="Time period">
@@ -388,9 +444,9 @@ function Overview({ address, state, windowLong, days, picker, summary, regretLoa
             n={3}
             title="Benchmarks"
             onClick={() => onTab('benchmarks')}
-            stat={analysis ? (counted ? `Beat ${won} of ${counted}` : 'No benchmark data') : holdings.length ? 'Loading…' : 'Nothing held'}
+            stat={analysis ? (counted ? `Ahead of ${won} of ${counted}` : 'No benchmark data') : holdings.length ? 'Loading…' : 'Nothing held'}
             tone={analysis && counted ? (won * 2 > counted ? 'up' : won === 0 ? 'down' : 'flat') : 'flat'}
-            text="The race chart, a risk comparison, and which holdings drove your return."
+            text="The same start in each, a risk comparison, and which holdings drove your return."
           />
           <Guide
             n={4}
@@ -470,15 +526,9 @@ function Verdict({ analysis, windowLong }: { analysis: Analysis; windowLong: str
   const you = analysis.you;
   const shown = useCountUp(you ? Math.abs(you.totalReturnPct) : null);
   if (!you) return <p className="verdict-sub">Not enough price history for this period. Try a shorter one.</p>;
-  const beat = analysis.benchmarks.filter((b) => b.edgePts !== null && b.edgePts > 0).map((b) => b.label);
-  const lost = analysis.benchmarks.filter((b) => b.edgePts !== null && b.edgePts <= 0).map((b) => b.label);
-  const list = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
-
-  let line: string;
-  if (beat.length + lost.length === 0) line = 'Benchmark prices didn’t load, so there’s nothing to compare yet.';
-  else if (lost.length === 0) line = `You beat ${list(beat)}.`;
-  else if (beat.length === 0) line = lost.length === 1 ? `${lost[0]} did better over the same period.` : `${list(lost)} all did better over the same period.`;
-  else line = `You beat ${list(beat)}, but trailed ${list(lost)}.`;
+  const ahead = analysis.benchmarks.filter((b) => b.edgePts !== null && b.edgePts > 0).map((b) => b.inSentence);
+  const behind = analysis.benchmarks.filter((b) => b.edgePts !== null && b.edgePts <= 0).map((b) => b.inSentence);
+  const line = verdictLine(you.totalReturnPct, ahead, behind) || 'Benchmark prices didn’t load, so there’s nothing to compare yet.';
 
   return (
     <div className="verdict">
@@ -521,7 +571,7 @@ function ActualReturn({ analysis, days, holdings, regret, regretFailed, windowLo
   const gap = actual.ok ? actual.returnPct - hold : null;
   let take: string;
   if (!actual.ok) take = actual.reason === 'loading' ? (regretFailed ? 'Your trades didn’t load, so there’s no actual return to show.' : 'Reading your trades…') : ACTUAL_WHY[actual.reason];
-  else if (!actual.swaps) take = `No swaps in ${windowLong}, so the race is what actually happened.`;
+  else if (!actual.swaps) take = `No swaps in ${windowLong}, so the chart is what actually happened.`;
   else if (Math.abs(gap!) < 0.5) take = 'Your trades made little difference: you ended up about where holding would have left you.';
   else take = gap! > 0
     ? `Your trades added ${pct(gap!, 1, false).replace('%', '')} points over just holding today’s portfolio.`
@@ -552,18 +602,22 @@ function ActualReturn({ analysis, days, holdings, regret, regretFailed, windowLo
 }
 
 function ShareButton({ analysis, days, windowLong, summary }: { analysis: Analysis; days: WindowDays; windowLong: string; summary: RegretSummary | null }) {
+  const { benchmarks: references } = usePrefs();
   const [open, setOpen] = useState(false);
   if (!analysis.you) return null;
   const q = new URLSearchParams();
   q.set('d', String(days));
   q.set('r', analysis.you.totalReturnPct.toFixed(1));
   for (const b of analysis.benchmarks) if (b.edgePts !== null) q.set(b.id, b.edgePts.toFixed(1));
+  // A swapped-in reference travels as its short code, so the card can name it.
+  const SWAP_PARAM = { gold: 'gx', btc: 'bx', spx: 'sx' } as const;
+  for (const b of references) if (b.ref !== b.id) q.set(SWAP_PARAM[b.id], b.ref);
   const paperCost = summary && summary.verdicts.length > 0 ? summary.costUsd - summary.savedUsd : null;
   if (paperCost !== null) q.set('ph', Math.round(paperCost).toString());
-  const beat = analysis.benchmarks.filter((b) => b.edgePts !== null && b.edgePts > 0).map((b) => b.label);
-  const counted = analysis.benchmarks.filter((b) => b.edgePts !== null).length;
-  const list = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
-  const vs = counted === 0 ? '' : beat.length === 0 ? (counted === 1 ? ` It trailed ${analysis.benchmarks.find((b) => b.edgePts !== null)!.label}.` : ` It trailed all ${counted} benchmarks.`) : ` It beat ${list(beat)}${beat.length < counted ? ` (${beat.length} of ${counted})` : ''}.`;
+  const ahead = analysis.benchmarks.filter((b) => b.edgePts !== null && b.edgePts > 0).map((b) => b.inSentence);
+  const behind = analysis.benchmarks.filter((b) => b.edgePts !== null && b.edgePts <= 0).map((b) => b.inSentence);
+  const said = verdictLine(analysis.you.totalReturnPct, ahead, behind, 'It');
+  const vs = said ? ` ${said}` : '';
   const lines = [
     `Over ${windowLong}, my Solana portfolio ${analysis.you.totalReturnPct >= 0 ? 'gained' : 'lost'} ${pct(Math.abs(analysis.you.totalReturnPct), 1, false)}.${vs}`,
   ];
@@ -583,11 +637,20 @@ function ShareButton({ analysis, days, windowLong, summary }: { analysis: Analys
 function ScoreCard({ b, you, delay }: { b: BenchmarkResult; you: number | null; delay: number }) {
   const won = b.edgePts !== null && b.edgePts > 0;
   const edge = useCountUp(b.edgePts);
+  const { choice, stake } = usePrefs();
+  const sector = SECTORS.find((s) => s.slot === b.id)!;
+  const ret = b.stats?.totalReturnPct ?? null;
   return (
     <div className="score-card" style={{ ['--accent' as string]: b.color, animationDelay: `${delay * 70}ms` }}>
       <div className="score-head">
         <span className="dot" />
         <span className="score-name">vs {b.label}</span>
+        <label className="ref-swap" title={`Compare against another of ${sector.label.toLowerCase()}`}>
+          Swap
+          <select value={choice[b.id]} onChange={(e) => setReference(b.id, e.target.value)} aria-label={`Swap ${b.label} for another of ${sector.label.toLowerCase()}`}>
+            {sector.options.map((o) => <option key={o.ref} value={o.ref}>{o.label}</option>)}
+          </select>
+        </label>
         {b.edgePts !== null && <span className={`badge ${won ? 'win' : 'loss'}`}>{won ? 'Ahead' : 'Behind'}</span>}
       </div>
       <div className={`score-edge ${tone(b.edgePts)}`}>{edge === null ? '–' : pct(edge, 1).replace('%', '')}<small> pts</small></div>
@@ -596,6 +659,9 @@ function ScoreCard({ b, you, delay }: { b: BenchmarkResult; you: number | null; 
         <span>{b.label} {pct(b.stats?.totalReturnPct)}</span>
         <span>You {pct(you)}</span>
       </div>
+      {stake !== null && ret !== null && (
+        <p className="score-stake">The same {usd(stake)} in {b.inSentence}: <b>{usd(stake * (1 + ret / 100))}</b></p>
+      )}
       <div className="score-rel">
         <Stat
           k="Beta"

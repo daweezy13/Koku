@@ -39,3 +39,7 @@ export const c = {
 export const FPS = 30;
 export const WIDTH = 1920;
 export const HEIGHT = 1080;
+
+// The browser viewport the app is captured at, in CSS pixels (scripts/capture.mjs).
+export const VW = 1440;
+export const VH = 1000;

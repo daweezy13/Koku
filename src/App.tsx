@@ -7,7 +7,7 @@ import Landing from './components/Landing';
 import Dashboard, { TABS, type TabId } from './components/Dashboard';
 import { Logo } from './components/Logo';
 import { useKoku } from './lib/useKoku';
-import { WINDOWS, type WindowDays } from './lib/benchmarks';
+import { usePrefs, WINDOWS, type WindowDays } from './lib/benchmarks';
 import { DEMO_ADDRESS, disconnectWallet, isSolanaAddress } from './lib/wallet';
 import { canOpen, signOut, useSignIn, useVerified } from './lib/auth';
 import { PhantomGlyph } from './components/icons';
@@ -35,7 +35,8 @@ export default function App() {
   const [address, setAddress] = useState<string | null>(initial.address);
   const [days, setDays] = useState<WindowDays>(initial.days);
   const [tab, setTab] = useState<TabId>(initial.tab);
-  const state = useKoku(address, days);
+  const prefs = usePrefs();
+  const state = useKoku(address, days, prefs.benchmarks);
   const [profile, setProfile] = useProfile();
   const [tour, setTour] = useState<{ step: number; prefill: string | null } | null>(null);
   const [editing, setEditing] = useState(false);
@@ -140,7 +141,7 @@ export default function App() {
       <footer className="footer">
         <CoingeckoCredit />
         <p>
-          Holdings, trades and PnL come from Coingecko’s onchain data for Solana. The benchmark race uses today’s holdings
+          Holdings, trades and PnL come from Coingecko’s onchain data for Solana. The benchmark comparison uses today’s holdings
           and daily closing prices, so trades made during the period don’t affect it. Not financial advice.
         </p>
       </footer>

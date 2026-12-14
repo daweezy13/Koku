@@ -94,7 +94,7 @@ export default function HeroRace() {
   const clip = x(pos);
 
   return (
-    <figure ref={stage} className="preview hero-race" aria-label="Example: a made-up portfolio racing gold, Bitcoin and the S&P 500">
+    <figure ref={stage} className="preview hero-race" aria-label="Example: a made-up portfolio beside gold, Bitcoin and the S&P 500">
       <div className="preview-top">
         <span className="eyebrow">Example portfolio</span>
         <div className="preview-pills" role="radiogroup" aria-label="Time period">

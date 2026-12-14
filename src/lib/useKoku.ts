@@ -16,7 +16,7 @@ import {
   type Relationship,
   type SeriesStats,
 } from './analytics';
-import { BENCHMARKS, type WindowDays } from './benchmarks';
+import { BENCHMARKS, type Benchmark, type Slot, type WindowDays } from './benchmarks';
 
 const MAX_HOLDINGS_WITH_HISTORY = 22; // plus 3 benchmarks = the API's limit of 25
 
@@ -29,8 +29,10 @@ export interface ChartRow {
 }
 
 export interface BenchmarkResult {
-  id: 'btc' | 'gold' | 'spx';
+  id: Slot;
   label: string;
+  /** How the name reads mid-sentence. */
+  inSentence: string;
   color: string;
   via: string;
   stats: SeriesStats | null;
@@ -55,7 +57,7 @@ export interface Analysis {
 
 type Status = 'idle' | 'loading' | 'ready' | 'error';
 
-export function useKoku(address: string | null, days: WindowDays) {
+export function useKoku(address: string | null, days: WindowDays, references: Benchmark[] = BENCHMARKS) {
   const [portfolio, setPortfolio] = useState<ApiPortfolio | null>(null);
   const [history, setHistory] = useState<ApiHistory | null>(null);
   const [status, setStatus] = useState<Status>('idle');
@@ -89,9 +91,9 @@ export function useKoku(address: string | null, days: WindowDays) {
   const historyKeys = useMemo(() => {
     const keys = new Set<string>();
     holdings.slice(0, MAX_HOLDINGS_WITH_HISTORY).forEach((h) => keys.add(h.key));
-    BENCHMARKS.forEach((b) => keys.add(b.key));
+    references.forEach((b) => keys.add(b.key));
     return [...keys];
-  }, [holdings]);
+  }, [holdings, references]);
 
   useEffect(() => {
     if (!portfolio) return;
@@ -109,6 +111,8 @@ export function useKoku(address: string | null, days: WindowDays) {
   const analysis: Analysis | null = useMemo(() => {
     // While a new window loads, don't run the old window's prices under the new label.
     if (!history || history.days !== days || holdings.length === 0) return null;
+    // A reference was just swapped: wait for its prices rather than show it as missing.
+    if (references.some((b) => !(b.key in history.series) && !(b.key in (history.errors ?? {})))) return null;
     const daily: Record<string, DailySeries> = {};
     for (const [k, pts] of Object.entries(history.series)) daily[k] = toDaily(pts);
 
@@ -121,7 +125,7 @@ export function useKoku(address: string | null, days: WindowDays) {
     const you = seriesStats(replay.values);
 
     const benchValues: Record<string, (number | null)[]> = {};
-    const benchmarks: BenchmarkResult[] = BENCHMARKS.map((b) => {
+    const benchmarks: BenchmarkResult[] = references.map((b) => {
       const raw = daily[b.key] ? forwardFill(daily[b.key], dates) : dates.map(() => null);
       // A benchmark whose history starts after the window does would start its
       // line at $100 partway through and compare a shorter stretch, so leave it out.
@@ -133,6 +137,7 @@ export function useKoku(address: string | null, days: WindowDays) {
       return {
         id: b.id,
         label: b.label,
+        inSentence: b.inSentence,
         color: b.color,
         via: b.via,
         stats,
@@ -165,7 +170,7 @@ export function useKoku(address: string | null, days: WindowDays) {
       firstDate: start,
       prices: Object.fromEntries(holdings.filter((h) => daily[h.key]).map((h) => [h.key, forwardFill(daily[h.key], dates)])),
     };
-  }, [history, holdings, days]);
+  }, [history, holdings, days, references]);
 
   return {
     status,

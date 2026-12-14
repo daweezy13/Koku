@@ -1158,3 +1158,33 @@ body.locked { overflow: hidden; }
 @media (max-width: 380px) {
   .who .addr-pill { display: none; }
 }
+
+/* Swapping references and the optional starting amount */
+.ref-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 14px; padding: 0 2px; }
+.ref-field { display: grid; gap: 6px; font-size: 12px; color: var(--text-3); }
+.ref-label { display: inline-flex; align-items: center; gap: 7px; }
+.ref-label i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.ref-label small { font-size: 11px; opacity: 0.7; }
+.ref-field select, .stake-input {
+  height: 38px; min-width: 132px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.3); color: var(--text); font: 500 14px var(--sans, inherit);
+}
+.ref-field select:focus-visible, .stake-input:focus-within { outline: 2px solid rgba(var(--gold-rgb), 0.6); outline-offset: 1px; }
+.stake-input { display: inline-flex; align-items: center; gap: 6px; }
+.stake-input b { color: var(--text-3); font-weight: 500; }
+.stake-input input { width: 110px; height: 100%; border: 0; background: none; color: inherit; font: 500 14px var(--mono); outline: none; }
+.ref-actions { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; min-height: 38px; }
+.ref-swap {
+  position: relative; margin-left: 2px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line);
+  font: 500 10px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); cursor: pointer;
+}
+.ref-swap:hover, .ref-swap:focus-within { color: var(--text); border-color: var(--line-2, var(--line)); }
+.ref-swap select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+.score-stake { margin: 8px 0 0; font-size: 13px; color: var(--text-2); }
+.score-stake b { font: 500 13px var(--mono); color: var(--text); }
+.standings .num-sub { display: block; font: 400 11px var(--mono); color: var(--text-3); }
+@media (max-width: 640px) {
+  .ref-field, .ref-field select, .stake-input { width: 100%; }
+  .ref-bar { display: grid; grid-template-columns: 1fr 1fr; }
+  .ref-actions { grid-column: 1 / -1; }
+}

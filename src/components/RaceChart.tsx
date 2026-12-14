@@ -12,7 +12,8 @@ import {
 } from 'recharts';
 import type { ChartRow } from '../lib/useKoku';
 import ChartFrame from './ChartFrame';
-import { BENCHMARKS, YOU_COLOR } from '../lib/benchmarks';
+import { BENCHMARKS, YOU_COLOR, type Benchmark } from '../lib/benchmarks';
+import { pct, usd } from '../lib/format';
 
 type SeriesId = string;
 interface Series { id: SeriesId; label: string; color: string; bench?: boolean }
@@ -20,17 +21,20 @@ interface Series { id: SeriesId; label: string; color: string; bench?: boolean }
 /** Another wallet's line, rebased to 100 over the same dates as rows. */
 export interface ExtraLine { id: string; label: string; color: string; values: (number | null)[] }
 
-const BASE: Series[] = [
-  { id: 'you', label: 'Your portfolio', color: YOU_COLOR },
-  ...BENCHMARKS.map((b) => ({ id: b.id, label: b.label, color: b.color, bench: true })),
-];
+const YOU: Series = { id: 'you', label: 'Your portfolio', color: YOU_COLOR };
+
+/** Rows are rebased to 100. Shown as a % change, or as dollars when a starting amount is set. */
+const shown = (v: number, stake: number | null) => (stake === null ? pct(v - 100, Math.abs(v - 100) < 10 ? 1 : 0) : usd((stake * v) / 100));
 
 const fmtDate = (d: string) =>
   new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
-export default function RaceChart({ rows, extra = [], title = 'Your portfolio vs gold, Bitcoin and the S&P 500' }: { rows: ChartRow[]; extra?: ExtraLine[]; title?: string }) {
+export default function RaceChart({ rows, extra = [], references = BENCHMARKS, stake = null, title = 'Your portfolio vs gold, Bitcoin and the S&P 500' }: { rows: ChartRow[]; extra?: ExtraLine[]; references?: Benchmark[]; stake?: number | null; title?: string }) {
   const [hidden, setHidden] = useState<Set<SeriesId>>(new Set());
-  const SERIES: Series[] = useMemo(() => [BASE[0], ...extra.map((e) => ({ id: e.id, label: e.label, color: e.color })), ...BASE.slice(1)], [extra]);
+  const SERIES: Series[] = useMemo(
+    () => [YOU, ...extra.map((e) => ({ id: e.id, label: e.label, color: e.color })), ...references.map((b) => ({ id: b.id, label: b.label, color: b.color, bench: true }))],
+    [extra, references],
+  );
   const data = useMemo(
     () => (extra.length ? rows.map((r, i) => ({ ...r, ...Object.fromEntries(extra.map((e) => [e.id, e.values[i] ?? null])) })) : rows),
     [rows, extra],
@@ -55,7 +59,7 @@ export default function RaceChart({ rows, extra = [], title = 'Your portfolio vs
             <i style={{ background: s.color }} /> {s.label}
           </button>
         ))}
-        <span className="legend-note">Each line starts at $100</span>
+        <span className="legend-note">{stake === null ? 'Change since the first day' : `Each line starts at ${usd(stake)}`}</span>
       </div>
       <ResponsiveContainer width="100%" height={340}>
         <ComposedChart data={data} margin={{ top: 10, right: 8, left: -12, bottom: 0 }}>
@@ -76,14 +80,14 @@ export default function RaceChart({ rows, extra = [], title = 'Your portfolio vs
           />
           <YAxis
             domain={['auto', 'auto']}
-            tickFormatter={(v: number) => `$${Math.round(v)}`}
+            tickFormatter={(v: number) => (stake === null ? pct(v - 100, 0) : usd((stake * v) / 100, { compact: true }))}
             tick={{ fill: 'var(--text-3)', fontSize: 11, fontFamily: 'var(--mono)' }}
             axisLine={false}
             tickLine={false}
-            width={56}
+            width={stake === null ? 56 : 72}
           />
           <ReferenceLine y={100} stroke="rgba(255,255,255,0.18)" strokeDasharray="3 4" />
-          <Tooltip content={<ChartTooltip series={SERIES} />} cursor={{ stroke: 'rgba(255,255,255,0.15)' }} />
+          <Tooltip content={<ChartTooltip series={SERIES} stake={stake} />} cursor={{ stroke: 'rgba(255,255,255,0.15)' }} />
           {!hidden.has('you') && (
             <Area type="monotone" dataKey="you" stroke="none" fill="url(#youFill)" connectNulls isAnimationActive={false} />
           )}
@@ -101,7 +105,7 @@ export default function RaceChart({ rows, extra = [], title = 'Your portfolio vs
 
 interface TooltipPayload { dataKey: string; value: number | null }
 
-function ChartTooltip({ active, payload, label, series }: { active?: boolean; payload?: TooltipPayload[]; label?: string; series: Series[] }) {
+function ChartTooltip({ active, payload, label, series, stake }: { active?: boolean; payload?: TooltipPayload[]; label?: string; series: Series[]; stake: number | null }) {
   if (!active || !payload?.length || !label) return null;
   const seen = new Set<string>();
   const rows = payload.filter((p) => p.value !== null && !seen.has(p.dataKey) && seen.add(p.dataKey));
@@ -117,7 +121,7 @@ function ChartTooltip({ active, payload, label, series }: { active?: boolean; pa
           <div key={p.dataKey} className="tt-row">
             <i style={{ background: s.color }} />
             <span>{s.label}</span>
-            <b className={v >= 100 ? 'up' : 'down'}>${v.toFixed(2)}</b>
+            <b className={v >= 100 ? 'up' : 'down'}>{shown(v, stake)}</b>
           </div>
         );
       })}

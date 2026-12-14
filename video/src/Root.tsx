@@ -1,246 +1,400 @@
 import React from 'react';
-import { Composition } from 'remotion';
+import { Audio, Composition, interpolate, staticFile, useVideoConfig } from 'remotion';
 import { linearTiming, TransitionSeries } from '@remotion/transitions';
 import { fade } from '@remotion/transitions/fade';
-import { Em, ScreenScene } from './components';
-import { HowItWorks, Intro, Outro, Question, RaceTitle } from './scenes/Titles';
-import { FPS, HEIGHT, WIDTH } from './theme';
+import capture from './capture.json';
+import { Em } from './components';
+import { Hindsight, Outro, Phone, Stake, Sting } from './scenes/Titles';
+import { c, FPS, HEIGHT, WIDTH } from './theme';
+import { Beat, box, sceneFrames, TOP, union, Walkthrough, WalkScene } from './walkthrough';
 
-const T = 15; // frames each crossfade overlaps
+const T = 12; // frames each crossfade overlaps
+const sec = (s: number) => Math.round(s * FPS);
+
+// Figures the video quotes, read from the app by scripts/capture.mjs. Nothing here is typed in by hand.
+const f = capture.facts;
+const walletPct = Number(f.returnPct.replace('%', '')) * (f.returnDown ? -1 : 1);
+const COLORS: Record<string, string> = { Gold: c.champagne, Bitcoin: c.ember, 'S&P 500': c.sky };
+const bench = (name: string): Stake => {
+  const b = f.benchmarks.find((x) => x.name === name);
+  if (!b) throw new Error(`No ${name} benchmark in the capture. Run npm run capture.`);
+  return { label: name, pct: b.pct, color: COLORS[name] };
+};
+const STAKES: Stake[] = [bench('Bitcoin'), bench('Gold'), bench('S&P 500'), { label: 'This wallet', pct: walletPct, color: c.gold400 }];
+const QUESTIONS = [
+  <>$100 in Bitcoin, 90 days ago.</>,
+  <>What if it had been <Em>gold</Em>?</>,
+  <>Or the <Em>S&amp;P 500</Em>?</>,
+  <>And your <Em>wallet</Em>?</>,
+];
+const asOf = new Date(`${f.capturedAt}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const exit = f.exitLine.match(/(saved|cost) you (\$[\d,.]+?)\.?$/);
+const exitHead = exit ? (
+  <>Selling {exit[1]} this wallet <Em>{exit[2]}</Em>.</>
+) : (
+  <>{f.exitLine}</>
+);
+const verdictSub = f.verdictSub.replace(/^You /, 'It ').replace('Gold', 'gold').replace('S&P 500', 'the S&P 500');
+
+const CG = (call: string) => ({ source: 'coingecko' as const, call });
+const o = (key: string) => box('overview-90d', key);
+const b9 = (key: string) => box('benchmarks-90d', key);
+// Once a starting amount is set the page is a little taller, so later beats read their boxes from that capture.
+const bs = (key: string) => box('benchmarks-stake', key);
+const usd0 = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
+const x = (key: string) => box('exits', key);
+const twoCards = { ...o('scoreboard'), w: 740 };
+
+const getIn: WalkScene = {
+  id: 'get-in',
+  eyebrow: 'Get in',
+  shot: 'landing',
+  endpoint: { source: 'solana', call: 'Sign-In With Solana · ed25519 signature, checked in the browser' },
+  beats: [
+    {
+      head: <>Sign in with your <Em>Solana</Em> wallet.</>,
+      sub: 'One free signature. Never a transaction.',
+      secs: 4.5,
+      focus: union(box('landing', 'signIn'), box('landing', 'demo'), box('landing', 'headline')),
+      maxZoom: 1.45,
+      actions: [{ on: box('landing', 'signIn'), t: 0.35, shot: 'landing-hover', hover: true }],
+    },
+    {
+      head: <>Or open the <Em>demo</Em> wallet.</>,
+      secs: 3.5,
+      actions: [{ on: box('landing', 'demo'), t: 0.5, shot: 'landing' }],
+    },
+  ],
+};
+
+const overview: WalkScene = {
+  id: 'overview',
+  eyebrow: 'Overview',
+  tab: 'Overview',
+  shot: 'overview-30d',
+  endpoint: CG('GET /onchain/wallets/{address}/balances'),
+  beats: [
+    {
+      head: <>First, a plain <Em>verdict</Em>.</>,
+      sub: 'Pick a period: 30 days to a year.',
+      secs: 4.5,
+      focus: o('hero'),
+      actions: [{ on: o('p90'), t: 0.55, shot: 'overview-90d' }],
+    },
+    {
+      head: <>{f.returnDown ? 'Down' : 'Up'} <Em>{f.returnPct}</Em> over 90 days.</>,
+      sub: verdictSub,
+      secs: 5.5,
+      mark: o('verdict'),
+    },
+    {
+      head: <>What if it had been <Em>gold</Em>?</>,
+      sub: 'Each card is one alternative: the gap in points, plus beta and correlation.',
+      secs: 6,
+      focus: twoCards,
+      mark: { ...twoCards, w: 736 },
+    },
+    {
+      head: <>Or {f.swapped.name}. Or oil. <Em>Your pick</Em>.</>,
+      sub: 'Swap any card for another commodity, coin or stock.',
+      secs: 6,
+      focus: o('scoreboard'),
+      actions: [{ on: o('swap'), t: 0.35, shot: 'overview-swap' }],
+      mark: box('overview-swap', 'equity'),
+    },
+    {
+      head: <>Every one priced by <Em>Coingecko</Em>.</>,
+      sub: 'Tokenized gold, silver, oil and stocks, beside the coins themselves.',
+      secs: 4.5,
+    },
+  ],
+};
+
+const benchmarks: WalkScene = {
+  id: 'benchmarks',
+  eyebrow: 'Benchmarks',
+  tab: 'Benchmarks',
+  shot: 'benchmarks-30d',
+  endpoint: CG('GET /coins/{id}/market_chart'),
+  beats: [
+    {
+      head: <>The same start, in <Em>hindsight</Em>.</>,
+      sub: 'Your portfolio and each reference from the same day, as a percentage.',
+      secs: 6.5,
+      focus: union(b9('periods'), b9('race')),
+      actions: [{ on: b9('p90'), t: 0.35, shot: 'benchmarks-90d' }],
+      mark: b9('race'),
+    },
+    {
+      head: <>Or type what you <Em>started</Em> with.</>,
+      sub: `Percentages become dollars: here, the ${usd0(f.stake)} this portfolio was worth then.`,
+      secs: 6.5,
+      focus: union(b9('refs'), bs('race')),
+      actions: [{ on: b9('useThen'), t: 0.3, shot: 'benchmarks-stake' }],
+      mark: bs('race'),
+    },
+    {
+      head: <>Where each {usd0(f.stake)} <Em>ended up</Em>.</>,
+      sub: `This wallet is ${f.place} of ${f.placeOf}.`,
+      secs: 5.5,
+      focus: union(bs('standings'), bs('add')),
+      mark: bs('standings'),
+    },
+    {
+      head: <>Add a friend’s wallet, or a <Em>trader’s</Em>.</>,
+      sub: 'It is measured exactly like yours.',
+      secs: 5,
+      mark: bs('add'),
+      actions: [{ on: { ...bs('add'), w: 500 }, t: 0.3, hover: true }],
+    },
+    {
+      head: <>Then the <Em>risk</Em> each one took.</>,
+      sub: 'Volatility, worst drop, Sharpe and worst day, side by side.',
+      secs: 6.5,
+      focus: bs('risk'),
+      actions: [{ on: bs('riskRow'), t: 0.4, shot: 'benchmarks-risk', hover: true }],
+    },
+    {
+      head: <>And what <Em>drove</Em> the return.</>,
+      sub: 'Holding by holding, in dollars.',
+      secs: 5,
+      focus: bs('drivers'),
+      mark: bs('drivers'),
+    },
+  ],
+};
+
+const holdings: WalkScene = {
+  id: 'holdings',
+  eyebrow: 'Holdings',
+  tab: 'Holdings',
+  shot: 'holdings',
+  endpoint: CG('GET /coins/solana/contract/{mint}/market_chart'),
+  beats: [
+    {
+      head: <>Your mix, by <Em>type</Em>.</>,
+      sub: 'Every coin is tagged from Coingecko’s categories.',
+      secs: 6,
+      focus: union(box('holdings-type', 'seg'), box('holdings-type', 'mix')),
+      actions: [{ on: box('holdings', 'byType'), t: 0.3, shot: 'holdings-type' }],
+      mark: box('holdings-type', 'mix'),
+    },
+    {
+      head: <>Open any <Em>coin</Em>.</>,
+      sub: 'Average buy, price now, return since, and your buys on the chart.',
+      secs: 8,
+      focus: box('holdings-open', 'open'),
+      actions: [{ on: box('holdings-type', 'first'), t: 0.2, shot: 'holdings-open' }],
+      mark: box('holdings-open', 'open'),
+    },
+  ],
+};
+
+const ladder: Beat[] = f.hasLadder
+  ? [
+      {
+        head: <>What if you’d sold in <Em>stages</Em>?</>,
+        sub: 'Replay 2x, 5x and 10x exits against what you actually did.',
+        secs: 6,
+        focus: x('ladder'),
+        actions: [
+          { on: x('cautious'), t: 0.3, shot: 'exits-cautious' },
+          { on: x('balanced'), t: 0.6, shot: 'exits' },
+        ],
+        mark: x('ladder'),
+      },
+    ]
+  : [];
+
+const exits: WalkScene = {
+  id: 'exits',
+  eyebrow: 'Exits',
+  tab: 'Exits',
+  shot: 'exits',
+  endpoint: CG('GET /onchain/networks/solana/wallets/{address}/trades'),
+  beats: [
+    { head: <>Hindsight on every <Em>sale</Em>.</>, sub: 'Did selling help, or cost you?', secs: 4, focus: x('hero') },
+    { head: exitHead, sub: 'What you sold, against what it is worth today.', secs: 5, mark: x('headline') },
+    {
+      head: <>Each sale, today and at its later <Em>peak</Em>.</>,
+      secs: 6,
+      focus: { ...x('sales'), w: 760 },
+      mark: { ...x('sales'), w: 756 },
+    },
+    ...ladder,
+  ],
+};
+
+const lb = (key: string) => box('leaderboard', key);
+const leaderboard: WalkScene = {
+  id: 'leaderboard',
+  eyebrow: 'Leaderboard',
+  tab: 'Leaderboard',
+  shot: 'leaderboard',
+  endpoint: CG('GET /onchain/networks/solana/tokens/{mint}/top_traders'),
+  beats: [
+    {
+      head: <>You, beside each coin’s top <Em>50</Em> traders.</>,
+      sub: 'Where your entry price lands among the most profitable wallets.',
+      secs: 6.5,
+      focus: { ...lb('list'), w: 720, h: lb('first').h },
+    },
+    {
+      head: <>{f.rivalSymbol}: bought {f.rivalSide} than <Em>{f.rivalBeat} of {f.rivalOf}</Em>.</>,
+      secs: 6.5,
+      focus: lb('first'),
+      maxZoom: 2.2,
+      mark: lb('first'),
+    },
+  ],
+};
+
+const share: WalkScene = {
+  id: 'share',
+  eyebrow: 'Share',
+  shot: 'overview-90d',
+  beats: [
+    {
+      head: <>Share the <Em>scorecard</Em>.</>,
+      secs: 3.5,
+      focus: TOP,
+      actions: [{ on: o('share'), t: 0.4, shot: 'share-night' }],
+    },
+    {
+      head: <>Numbers only. Never your <Em>address</Em>.</>,
+      secs: 5.5,
+      focus: box('share-night', 'sheet'),
+      maxZoom: 1.25,
+      actions: [
+        { on: box('share-night', 'gold'), t: 0.3, shot: 'share-gold' },
+        { on: box('share-night', 'night'), t: 0.72, shot: 'share-night' },
+      ],
+    },
+  ],
+};
+
+// The short cut for X: one beat per idea.
+const promoWallet: WalkScene = {
+  id: 'promo-wallet',
+  eyebrow: 'Your wallet',
+  shot: 'overview-90d',
+  endpoint: CG('GET /onchain/wallets/{address}/balances'),
+  beats: [
+    { head: <>Koku reads your wallet and gives a plain <Em>verdict</Em>.</>, secs: 4, focus: o('hero'), mark: o('verdict') },
+    { head: <>Then the <Em>what-ifs</Em>: gold, Bitcoin, the S&amp;P 500.</>, secs: 4, focus: twoCards, mark: { ...twoCards, w: 736 } },
+    {
+      head: <>Or {f.swapped.name}. Or oil. <Em>Your pick</Em>.</>,
+      secs: 4,
+      focus: o('scoreboard'),
+      actions: [{ on: o('swap'), t: 0.3, shot: 'overview-swap' }],
+      mark: box('overview-swap', 'equity'),
+    },
+  ],
+};
+const promoChart: WalkScene = {
+  id: 'promo-chart',
+  eyebrow: 'Benchmarks',
+  shot: 'benchmarks-90d',
+  endpoint: CG('GET /coins/{id}/market_chart'),
+  beats: [{ head: <>The same start, in <Em>hindsight</Em>.</>, sub: 'Day by day, with the risk each one took.', secs: 4.5, focus: b9('race'), mark: b9('race') }],
+};
+const promoExits: WalkScene = {
+  id: 'promo-exits',
+  eyebrow: 'Exits',
+  shot: 'exits',
+  endpoint: CG('GET /onchain/networks/solana/wallets/{address}/trades'),
+  beats: [{ head: <>Hindsight on every <Em>sale</Em>.</>, sub: 'Each coin you sold, valued today and at its later peak.', secs: 4.5, focus: x('hero'), mark: x('headline') }],
+};
+const promoShare: WalkScene = {
+  id: 'promo-share',
+  eyebrow: 'Share',
+  shot: 'share-night',
+  beats: [
+    {
+      head: <>Share the numbers. Never your <Em>address</Em>.</>,
+      secs: 4.5,
+      focus: box('share-night', 'sheet'),
+      maxZoom: 1.25,
+      actions: [{ on: box('share-night', 'gold'), t: 0.45, shot: 'share-gold' }],
+    },
+  ],
+};
 
 type Scene = { id: string; frames: number; node: React.ReactNode };
+const walk = (scene: WalkScene): Scene => ({ id: scene.id, frames: sceneFrames(scene), node: <Walkthrough scene={scene} /> });
+const hindsight = (secs: number): Scene => ({
+  id: 'hindsight',
+  frames: sec(secs),
+  node: <Hindsight frames={sec(secs)} days={90} stakes={STAKES} questions={QUESTIONS} asOf={asOf} />,
+});
 
-// Screenshot coordinates below are in pixels of the 1405 x 848 captures in public/screens.
-const SCENES: Scene[] = [
-  { id: 'intro', frames: 120, node: <Intro /> },
-  { id: 'question', frames: 150, node: <Question /> },
-  { id: 'promise', frames: 190, node: <RaceTitle /> },
-  {
-    id: 'landing',
-    frames: 180,
-    node: (
-      <ScreenScene
-        tab={null}
-        src="01-landing.jpg"
-        eyebrow="Start"
-        title={<>Paste any wallet, or sign in with <Em>yours</Em>.</>}
-        body="One free signature proves the wallet is yours. Koku never asks for a transaction."
-        cams={[{ at: 0, x: 702, y: 424, z: 1 }, { at: 170, x: 702, y: 470, z: 1.2 }]}
-        highlights={[{ x: 485, y: 581, w: 436, h: 52, from: 60 }]}
-      />
-    ),
-  },
-  {
-    id: 'overview',
-    frames: 300,
-    node: (
-      <ScreenScene
-        tab="Overview"
-        src="02-overview.jpg"
-        eyebrow="Overview"
-        title={<>A plain verdict, not a wall of <Em>numbers</Em>.</>}
-        body="Over 90 days this wallet lost 35.5%. It beat Bitcoin, but trailed gold and the S&P 500."
-        cams={[
-          { at: 0, x: 702, y: 424, z: 1 },
-          { at: 80, x: 480, y: 410, z: 1.55 },
-          { at: 170, x: 480, y: 410, z: 1.55 },
-          { at: 250, x: 700, y: 715, z: 1.3 },
-        ]}
-        highlights={[
-          { x: 185, y: 385, w: 590, h: 70, from: 95, to: 175 },
-          { x: 525, y: 600, w: 355, h: 238, from: 235 },
-        ]}
-      />
-    ),
-  },
-  {
-    id: 'share',
-    frames: 210,
-    node: (
-      <ScreenScene
-        tab="Overview"
-        src="03-share.jpg"
-        eyebrow="Share"
-        title={<>A scorecard worth <Em>posting</Em>.</>}
-        body="Copy it or post it on X. It shows numbers only, never your wallet address."
-        cams={[{ at: 0, x: 710, y: 424, z: 1 }, { at: 110, x: 710, y: 400, z: 1.4 }]}
-        highlights={[{ x: 360, y: 186, w: 700, h: 367, from: 120 }]}
-      />
-    ),
-  },
-  {
-    id: 'holdings',
-    frames: 240,
-    node: (
-      <ScreenScene
-        tab="Holdings"
-        src="04-holdings.jpg"
-        eyebrow="Holdings"
-        title={<>Every position, and what your trades <Em>made</Em>.</>}
-        body="Realized PnL and best trades come straight from Coingecko’s onchain data."
-        cams={[
-          { at: 0, x: 702, y: 424, z: 1 },
-          { at: 100, x: 980, y: 490, z: 1.5 },
-          { at: 230, x: 980, y: 490, z: 1.5 },
-        ]}
-        highlights={[{ x: 735, y: 338, w: 495, h: 255, from: 110 }]}
-      />
-    ),
-  },
-  {
-    id: 'holdings-detail',
-    frames: 270,
-    node: (
-      <ScreenScene
-        tab="Holdings"
-        src="05-holdings-detail.jpg"
-        eyebrow="Holdings"
-        title={<>Tap a coin to see your <Em>entry</Em>.</>}
-        body="Average buy, price now, return since your buys, and the buys on the chart. Each coin is tagged by type."
-        cams={[
-          { at: 0, x: 702, y: 424, z: 1 },
-          { at: 100, x: 880, y: 400, z: 1.4 },
-          { at: 260, x: 880, y: 400, z: 1.4 },
-        ]}
-        highlights={[
-          { x: 541, y: 48, w: 688, h: 58, from: 20, to: 70 },
-          { x: 563, y: 362, w: 642, h: 160, from: 130 },
-        ]}
-      />
-    ),
-  },
-  {
-    id: 'race',
-    frames: 300,
-    node: (
-      <ScreenScene
-        tab="Benchmarks"
-        src="06-race.jpg"
-        eyebrow="Benchmarks"
-        title={<>$100 in each. Who <Em>wins</Em>?</>}
-        body="Your portfolio races gold, Bitcoin and the S&P 500, over anything from 30 days to a year."
-        cams={[
-          { at: 0, x: 702, y: 424, z: 1 },
-          { at: 110, x: 702, y: 600, z: 1.3 },
-          { at: 290, x: 960, y: 640, z: 1.6 },
-        ]}
-        highlights={[
-          { x: 178, y: 415, w: 365, h: 30, from: 40, to: 110 },
-          { x: 1077, y: 303, w: 172, h: 34, from: 140, to: 200 },
-        ]}
-      />
-    ),
-  },
-  {
-    id: 'standings',
-    frames: 210,
-    node: (
-      <ScreenScene
-        tab="Benchmarks"
-        src="07-standings.jpg"
-        eyebrow="Benchmarks"
-        title={<>Add a friend, or a famous trader, to the <Em>race</Em>.</>}
-        body="Paste any Solana wallet. It’s measured exactly like yours."
-        cams={[{ at: 0, x: 702, y: 424, z: 1 }, { at: 110, x: 702, y: 420, z: 1.3 }]}
-        highlights={[
-          { x: 178, y: 406, w: 1050, h: 36, from: 40, to: 120 },
-          { x: 178, y: 498, w: 1050, h: 36, from: 130 },
-        ]}
-      />
-    ),
-  },
-  {
-    id: 'risk',
-    frames: 240,
-    node: (
-      <ScreenScene
-        tab="Benchmarks"
-        src="08-risk.jpg"
-        eyebrow="Benchmarks"
-        title={<>Return is only half the <Em>story</Em>.</>}
-        body="Volatility, worst drop, Sharpe and worst day side by side, plus what drove the return."
-        cams={[
-          { at: 0, x: 702, y: 424, z: 1 },
-          { at: 100, x: 450, y: 340, z: 1.55 },
-          { at: 160, x: 450, y: 340, z: 1.55 },
-          { at: 230, x: 1000, y: 280, z: 1.5 },
-        ]}
-        highlights={[
-          { x: 178, y: 242, w: 545, h: 200, from: 100, to: 165 },
-          { x: 788, y: 210, w: 440, h: 115, from: 200 },
-        ]}
-      />
-    ),
-  },
-  {
-    id: 'exits',
-    frames: 270,
-    node: (
-      <ScreenScene
-        tab="Exits"
-        src="09-exits.jpg"
-        eyebrow="Exits"
-        title={<>Did selling actually <Em>help</Em>?</>}
-        body="Every coin you sold, valued today and at its later peak. This wallet’s exits saved it $1,073."
-        cams={[
-          { at: 0, x: 702, y: 424, z: 1 },
-          { at: 100, x: 560, y: 400, z: 1.4 },
-          { at: 160, x: 560, y: 400, z: 1.4 },
-          { at: 250, x: 702, y: 720, z: 1.4 },
-        ]}
-        highlights={[
-          { x: 178, y: 362, w: 760, h: 88, from: 90, to: 165 },
-          { x: 178, y: 620, w: 1050, h: 228, from: 215 },
-        ]}
-      />
-    ),
-  },
-  {
-    id: 'leaderboard',
-    frames: 270,
-    node: (
-      <ScreenScene
-        tab="Leaderboard"
-        src="10-leaderboard.jpg"
-        eyebrow="Leaderboard"
-        title={<>You vs the top 50 traders on your <Em>coins</Em>.</>}
-        body="See where your entry price lands among the most profitable wallets, coin by coin."
-        cams={[
-          { at: 0, x: 702, y: 424, z: 1 },
-          { at: 100, x: 400, y: 420, z: 1.6 },
-          { at: 160, x: 400, y: 420, z: 1.6 },
-          { at: 250, x: 1040, y: 420, z: 1.6 },
-        ]}
-        highlights={[
-          { x: 178, y: 333, w: 341, h: 158, from: 95, to: 165 },
-          { x: 886, y: 333, w: 341, h: 158, from: 225 },
-        ]}
-      />
-    ),
-  },
-  { id: 'how', frames: 270, node: <HowItWorks /> },
-  { id: 'outro', frames: 240, node: <Outro /> },
+const DEMO: Scene[] = [
+  hindsight(16),
+  { id: 'sting', frames: sec(3), node: <Sting /> },
+  walk(getIn),
+  walk(overview),
+  walk(benchmarks),
+  walk(holdings),
+  walk(exits),
+  walk(leaderboard),
+  walk(share),
+  { id: 'phone', frames: sec(4), node: <Phone /> },
+  { id: 'outro', frames: sec(7), node: <Outro /> },
 ];
 
-export const TOTAL_FRAMES = SCENES.reduce((sum, s) => sum + s.frames, 0) - T * (SCENES.length - 1);
+const PROMO: Scene[] = [
+  hindsight(12),
+  { id: 'sting', frames: sec(2.5), node: <Sting /> },
+  walk(promoWallet),
+  walk(promoChart),
+  walk(promoExits),
+  walk(promoShare),
+  { id: 'outro', frames: sec(5), node: <Outro /> },
+];
 
-export const KokuDemo: React.FC = () => (
-  <TransitionSeries>
-    {SCENES.flatMap((s, i) => {
-      const seq = (
-        <TransitionSeries.Sequence key={s.id} durationInFrames={s.frames}>
-          {s.node}
-        </TransitionSeries.Sequence>
-      );
-      if (i === SCENES.length - 1) return [seq];
-      return [
-        seq,
-        <TransitionSeries.Transition key={`${s.id}-t`} presentation={fade()} timing={linearTiming({ durationInFrames: T })} />,
-      ];
-    })}
-  </TransitionSeries>
-);
+const total = (scenes: Scene[]) => scenes.reduce((sum, s) => sum + s.frames, 0);
+
+type Props = { music: boolean; voiceover: boolean };
+
+const Film: React.FC<Props & { scenes: Scene[] }> = ({ scenes, music, voiceover }) => {
+  const { durationInFrames } = useVideoConfig();
+  // The track sits under everything, lower still under a narration, and fades with the picture.
+  const level = voiceover ? 0.22 : 0.6;
+  return (
+    <>
+      <TransitionSeries>
+        {scenes.flatMap((s, i) => {
+          const last = i === scenes.length - 1;
+          // Each scene runs T frames into the next one's crossfade, so the listed lengths add up to the total.
+          const seq = (
+            <TransitionSeries.Sequence key={s.id} durationInFrames={s.frames + (last ? 0 : T)}>
+              {s.node}
+            </TransitionSeries.Sequence>
+          );
+          if (last) return [seq];
+          return [
+            seq,
+            <TransitionSeries.Transition key={`${s.id}-t`} presentation={fade()} timing={linearTiming({ durationInFrames: T })} />,
+          ];
+        })}
+      </TransitionSeries>
+      {music && (
+        <Audio
+          src={staticFile('music.mp3')}
+          volume={(fr) => level * interpolate(fr, [durationInFrames - 75, durationInFrames - 5], [1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })}
+        />
+      )}
+      {voiceover && <Audio src={staticFile('voiceover.mp3')} />}
+    </>
+  );
+};
+
+export const KokuDemo: React.FC<Props> = (props) => <Film scenes={DEMO} {...props} />;
+export const KokuPromo: React.FC<Props> = (props) => <Film scenes={PROMO} {...props} />;
 
 export const Root: React.FC = () => (
-  <Composition id="KokuDemo" component={KokuDemo} durationInFrames={TOTAL_FRAMES} fps={FPS} width={WIDTH} height={HEIGHT} />
+  <>
+    <Composition id="KokuDemo" component={KokuDemo} durationInFrames={total(DEMO)} fps={FPS} width={WIDTH} height={HEIGHT} defaultProps={{ music: true, voiceover: false }} />
+    <Composition id="KokuPromo" component={KokuPromo} durationInFrames={total(PROMO)} fps={FPS} width={WIDTH} height={HEIGHT} defaultProps={{ music: true, voiceover: false }} />
+  </>
 );

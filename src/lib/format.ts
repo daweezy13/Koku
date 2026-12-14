@@ -16,6 +16,8 @@ export function signedUsd(n: number | null | undefined): string {
 export function pct(n: number | null | undefined, digits = 1, signed = true): string {
   if (n === null || n === undefined || !Number.isFinite(n)) return '–';
   const s = Math.abs(n).toFixed(digits) + '%';
+  // A value that rounds to zero carries no sign, so it never reads as −0.0%.
+  if (Number(s.slice(0, -1)) === 0) return s;
   if (!signed) return (n < 0 ? '−' : '') + s;
   return (n >= 0 ? '+' : '−') + s;
 }

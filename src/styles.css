@@ -1096,3 +1096,6 @@ body.locked { overflow: hidden; }
   .holding-head > :nth-child(2) { display: none; }
   .position-card.is-inline .pd-grid { grid-template-columns: 1fr 1fr; }
 }
+.th-name b { display: flex; align-items: center; }
+.th-name .type-tag { font-size: 9.5px; padding: 1px 6px; }
+@media (hover: none) { .kbd-hint { display: none; } }

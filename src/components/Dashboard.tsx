@@ -54,6 +54,7 @@ export default function Dashboard({ address, days, onDays, tab, onTab, state }: 
   const regret = useRegret(status === 'ready' ? address : null, heldMints);
   const summary = useRegretSummary(regret.data, portfolio?.holdings);
   const rivals = useRivals(address, portfolio);
+  const coinTypes = useCoinTypes(status === 'ready' ? portfolio?.holdings ?? null : null);
   const compareList = useCompareList();
   const compareEntries = useMemo(() => compareList.entries.filter((e) => e.address !== address), [compareList.entries, address]);
   const chartDates = useMemo(() => analysis?.chart.map((r) => r.date) ?? null, [analysis]);
@@ -111,6 +112,7 @@ export default function Dashboard({ address, days, onDays, tab, onTab, state }: 
             summary={summary}
             regretLoading={regret.loading}
             rivals={rivals}
+            typeOf={coinTypes.typeOf}
             onTab={go}
           />
         )}
@@ -157,7 +159,7 @@ export default function Dashboard({ address, days, onDays, tab, onTab, state }: 
         {tab === 'leaderboard' && <Rivals {...rivals} />}
 
         {tab === 'holdings' && (
-          <HoldingsTab state={state} regret={regret.data} regretLoading={regret.loading} windowLong={win.long} />
+          <HoldingsTab state={state} regret={regret.data} regretLoading={regret.loading} windowLong={win.long} types={coinTypes} />
         )}
 
         <NextStep tab={tab} onTab={go} />
@@ -287,10 +289,11 @@ interface OverviewProps {
   summary: RegretSummary | null;
   regretLoading: boolean;
   rivals: ReturnType<typeof useRivals>;
+  typeOf: (key: string) => CoinType | null;
   onTab: (t: TabId) => void;
 }
 
-function Overview({ address, state, windowLong, days, picker, summary, regretLoading, rivals, onTab }: OverviewProps) {
+function Overview({ address, state, windowLong, days, picker, summary, regretLoading, rivals, typeOf, onTab }: OverviewProps) {
   const { portfolio, holdings, analysis, concentration } = state;
   const total = portfolio?.totalValueUsd ?? holdings.reduce((a, h) => a + (h.valueUsd ?? 0), 0);
   const value = useCountUp(total);
@@ -332,7 +335,7 @@ function Overview({ address, state, windowLong, days, picker, summary, regretLoa
             )}
           {analysis && <ShareButton analysis={analysis} days={days} windowLong={windowLong} summary={summary} />}
         </section>
-        {holdings.length > 0 && <TopHoldings state={state} onAll={() => onTab('holdings')} />}
+        {holdings.length > 0 && <TopHoldings state={state} typeOf={typeOf} onAll={() => onTab('holdings')} />}
       </div>
 
       {analysis && (
@@ -344,7 +347,7 @@ function Overview({ address, state, windowLong, days, picker, summary, regretLoa
       <section className="explore">
         <div className="explore-head">
           <h2>Explore your portfolio</h2>
-          <p>Four more views, one tap away. Press 1 to 5 to switch tabs.</p>
+          <p>Four more views, one tap away.<span className="kbd-hint"> Press 1 to 5 to switch tabs.</span></p>
         </div>
         <div className="explore-grid">
           <Guide
@@ -353,7 +356,7 @@ function Overview({ address, state, windowLong, days, picker, summary, regretLoa
             onClick={() => onTab('holdings')}
             stat={`${holdings.length} token${holdings.length === 1 ? '' : 's'}`}
             tone="flat"
-            text={concentration.topSymbol ? `${concentration.topSymbol} is ${pct(concentration.topSharePct, 0, false)} of your portfolio. Plus realized and unrealized PnL.` : 'Every token you hold, and how your trades have done.'}
+            text={concentration.topSymbol ? `${concentration.topSymbol} is ${pct(concentration.topSharePct, 0, false)} of your portfolio. Entry prices, coin types and PnL inside.` : 'Every token you hold, and how your trades have done.'}
           />
           <Guide
             n={3}
@@ -369,13 +372,13 @@ function Overview({ address, state, windowLong, days, picker, summary, regretLoa
             onClick={() => onTab('exits')}
             stat={net !== null ? (net > 0 ? `${usd(net, { compact: true })} left on the table` : `${usd(-net, { compact: true })} saved by selling`) : regretLoading ? 'Loading trades…' : 'No recent sales'}
             tone={net === null ? 'flat' : net > 0 ? 'down' : 'up'}
-            text={summary && summary.verdicts.length ? `${paperScore(summary)}% of what you sold is worth more today. See what an exit plan would have done.` : 'What each coin you sold is worth now, and how an exit plan would have done.'}
+            text={summary && summary.verdicts.length ? `${soldLine(paperScore(summary))} See what an exit plan would have done.` : 'What each coin you sold is worth now, and how an exit plan would have done.'}
           />
           <Guide
             n={5}
             title="Leaderboard"
             onClick={() => onTab('leaderboard')}
-            stat={bestRank ? `#${bestRank.profitRank} on ${bestRank.symbol}` : rivals.loading ? 'Loading ranks…' : rivals.ranks.length ? 'Outside the top 50' : 'No ranked coins'}
+            stat={bestRank ? `#${bestRank.profitRank} of ${bestRank.listSize} on ${bestRank.symbol}` : rivals.loading ? 'Loading ranks…' : rivals.ranks.length ? 'Outside the top 50' : 'No ranked coins'}
             tone={bestRank ? 'up' : 'flat'}
             text="Your profit and entry price against the top 50 traders on each coin."
           />
@@ -385,7 +388,11 @@ function Overview({ address, state, windowLong, days, picker, summary, regretLoa
   );
 }
 
-function TopHoldings({ state, onAll }: { state: State; onAll: () => void }) {
+const soldLine = (score: number) => score <= 0
+  ? 'Everything you sold is worth less today.'
+  : score >= 100 ? 'Everything you sold is worth more today.' : `${score}% of what you sold is worth more today.`;
+
+function TopHoldings({ state, typeOf, onAll }: { state: State; typeOf: (key: string) => CoinType | null; onAll: () => void }) {
   const total = state.holdings.reduce((a, h) => a + (h.valueUsd ?? 0), 0);
   const top = state.holdings.slice(0, 5);
   return (
@@ -398,7 +405,7 @@ function TopHoldings({ state, onAll }: { state: State; onAll: () => void }) {
           return (
             <li key={h.key}>
               <i className="swatch" style={{ background: SLICE_COLORS[i] }} />
-              <div className="th-name"><b>{h.symbol}</b><span className="th-bar"><span className="grow" style={{ width: `${share}%`, background: SLICE_COLORS[i], animationDelay: `${i * 50}ms` }} /></span></div>
+              <div className="th-name"><b>{h.symbol}<TypeTag type={typeOf(h.key)} /></b><span className="th-bar"><span className="grow" style={{ width: `${share}%`, background: SLICE_COLORS[i], animationDelay: `${i * 50}ms` }} /></span></div>
               <div className="th-val"><b>{usd(h.valueUsd, { compact: true })}</b><span className={tone(change)}>{pct(change)}</span></div>
             </li>
           );
@@ -656,14 +663,13 @@ function Movers({ analysis, windowLong }: { analysis: Analysis; windowLong: stri
 
 const SLICE_COLORS = SERIES_COLORS;
 
-function HoldingsTab({ state, regret, regretLoading, windowLong }: { state: State; regret: ApiRegret | null; regretLoading: boolean; windowLong: string }) {
+function HoldingsTab({ state, regret, regretLoading, windowLong, types }: { state: State; regret: ApiRegret | null; regretLoading: boolean; windowLong: string; types: ReturnType<typeof useCoinTypes> }) {
   const pnl = state.portfolio?.pnl;
   const positions = useMemo(
     () => buildPositions(state.portfolio?.holdings ?? [], pnl && !('error' in pnl) ? pnl.tokens : null, regret, state.analysis?.movers ?? null),
     [state.portfolio, pnl, regret, state.analysis],
   );
   const stats = useMemo(() => positionStats(positions, regret), [positions, regret]);
-  const types = useCoinTypes(state.portfolio?.holdings ?? null);
   const [open, setOpen] = useState<string | null>(null);
   const colorOf = useMemo(() => {
     const m = new Map<string, string>();

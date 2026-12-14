@@ -108,3 +108,22 @@ describe('fallbacks when Coingecko has no cost data', () => {
     expect(s).toMatchObject({ upInWindow: 1, withWindow: 2, tracked: 1, inProfit: 1 });
   });
 });
+
+describe('buys found in a sampled wallet', () => {
+  const holdings = [h({ key: 'z', mint: 'Z', symbol: 'ZZZ', valueUsd: 400, priceUsd: 4, amount: 100 })];
+  const regret: ApiRegret = {
+    address: 'x', windowDays: 30, coveredDays: 30, tradeCount: 3, partial: true, errors: {}, fetchedAt: '',
+    tokens: [{ mint: 'Z', symbol: 'ZZZ', name: 'Z', buys: [fill(10, 10, 2), fill(20, 30, 3)], sells: [], series: [], priceNow: 4 }],
+  } as ApiRegret;
+  const [p] = buildPositions(holdings, [], regret, null);
+
+  it('keeps the average buy unknown but shows the average of the buys found', () => {
+    expect(p.avgBuyUsd).toBeNull();
+    expect(p.foundAvgUsd).toBeCloseTo(2.75);
+    expect(p.foundBuys).toBe(2);
+    expect(p.sinceFoundPct).toBeCloseTo((4 / 2.75 - 1) * 100);
+  });
+  it('leaves the buys found out of the stats', () => {
+    expect(positionStats([p], regret).tracked).toBe(0);
+  });
+});

@@ -36,6 +36,13 @@ export interface Position {
   /** Where the average buy came from: Coingecko's PnL, or the buys Koku read in the trade window. */
   avgFrom: 'pnl' | 'trades' | null;
   sinceBuyPct: number | null;
+  /**
+   * When the average buy isn't known: the average price of the buys Koku did
+   * find for this coin, which may miss older buys. Shown as a lead, never used in the stats.
+   */
+  foundAvgUsd: number | null;
+  foundBuys: number;
+  sinceFoundPct: number | null;
   unrealizedUsd: number | null;
   realizedUsd: number | null;
   windowReturnPct: number | null;
@@ -127,6 +134,8 @@ export function buildPositions(
     // A busy wallet's trades are a sample with gaps, which could hide buys, so skip it there.
     const fromTrades = !fromPnl && !regret?.partial && tok && trades && !trades.heldBefore ? avgBuy(tok, trades.heldSince) : null;
     const avg = fromPnl ?? fromTrades;
+    const found = !avg && tok && tok.buys.length ? tok.buys.filter((f) => trades?.heldSince == null || f.t >= trades.heldSince) : [];
+    const foundAvg = found.length ? avgBuy({ buys: found }, 0) : null;
     return {
       key: h.key,
       mint: h.mint,
@@ -141,6 +150,9 @@ export function buildPositions(
       avgBuyUsd: avg,
       avgFrom: fromPnl ? 'pnl' : fromTrades ? 'trades' : null,
       sinceBuyPct: avg && h.priceUsd ? (h.priceUsd / avg - 1) * 100 : null,
+      foundAvgUsd: foundAvg,
+      foundBuys: foundAvg ? found.length : 0,
+      sinceFoundPct: foundAvg && h.priceUsd ? (h.priceUsd / foundAvg - 1) * 100 : null,
       unrealizedUsd: p?.unrealizedUsd ?? null,
       realizedUsd: p?.realizedUsd ?? null,
       windowReturnPct: mv?.returnPct ?? null,

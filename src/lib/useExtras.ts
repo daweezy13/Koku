@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { fetchRegret, fetchRivals, type ApiPortfolio, type ApiRegret, type ApiRivals } from './api';
+import { fetchCategories, fetchRegret, fetchRivals, type ApiHolding, type ApiPortfolio, type ApiRegret, type ApiRivals } from './api';
 import { rankAgainst, type RivalRank } from './rivals';
 import { isStable } from './analytics';
+import { localType, type CoinType } from './coinTypes';
 
 type Load<T> = { data: T | null; error: string | null; loading: boolean };
 
@@ -18,6 +19,37 @@ export function useRegret(address: string | null, held: string[] = []): Load<Api
     return () => { live = false; };
   }, [address, heldKey]);
   return state;
+}
+
+/**
+ * Each holding's coin type, keyed by holding key. SOL and stablecoins are known
+ * here; the rest come from Coingecko's categories. Missing types stay null.
+ */
+export function useCoinTypes(holdings: ApiHolding[] | null): { typeOf: (key: string) => CoinType | null; loading: boolean } {
+  const ask = useMemo(
+    () => (holdings ?? []).filter((h) => (h.valueUsd ?? 0) > 0 && !localType(h))
+      .sort((a, b) => (b.valueUsd ?? 0) - (a.valueUsd ?? 0)).slice(0, 24),
+    [holdings],
+  );
+  const askKey = ask.map((h) => `${h.mint}:${h.coinId ?? ''}`).join(',');
+  const [fetched, setFetched] = useState<Map<string, CoinType> | null>(null);
+  const [loading, setLoading] = useState(false);
+  useEffect(() => {
+    if (!ask.length) { setFetched(new Map()); return; }
+    let live = true;
+    setLoading(true);
+    fetchCategories(ask.map((h) => ({ mint: h.mint, coinId: h.coinId })))
+      .then((r) => live && setFetched(new Map(r.tokens.map((t) => [t.mint, t.type]))))
+      .catch(() => live && setFetched(new Map()))
+      .finally(() => live && setLoading(false));
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [askKey]);
+  const typeOf = useMemo(() => {
+    const byKey = new Map((holdings ?? []).map((h) => [h.key, localType(h) ?? fetched?.get(h.mint) ?? null]));
+    return (key: string) => byKey.get(key) ?? null;
+  }, [holdings, fetched]);
+  return { typeOf, loading };
 }
 
 const CASHLIKE = new Set(['SOL', 'WSOL']);

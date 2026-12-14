@@ -1034,3 +1034,65 @@ body.locked { overflow: hidden; }
 .actual-fig.is-off b { color: var(--text-3); }
 .actual-take { margin: 10px 0 0; font-size: 14px; color: var(--text-2); }
 @media (max-width: 560px) { .actual-figs { grid-template-columns: 1fr; } }
+
+/* ---------- Holdings, wide ---------- */
+.grid-2.is-even { grid-template-columns: 1fr 1fr; align-items: stretch; }
+.grid-2.is-even > .card { height: 100%; }
+.holdings-wide { display: grid; grid-template-columns: minmax(280px, 340px) 1fr; gap: 28px; align-items: start; }
+.holdings-side { position: sticky; top: 76px; display: grid; gap: 14px; }
+.holdings-side .seg { justify-self: start; }
+.holdings-side .donut-row { flex-direction: column; align-items: stretch; gap: 16px; }
+.holdings-side .donut { align-self: center; }
+.holdings-side .donut-legend { min-width: 0; }
+.holdings-side .footnote { margin: 0; }
+.holdings-list { display: grid; min-width: 0; }
+.holding {
+  grid-template-columns: minmax(150px, 1.5fr) minmax(90px, 1fr) minmax(84px, 0.8fr) minmax(96px, 0.9fr) minmax(88px, 0.8fr) 18px;
+  gap: 16px; padding: 12px 10px;
+}
+.holding-wrap { border-bottom: 1px solid var(--line); }
+.holding-wrap:last-child { border-bottom: 0; }
+.holding-wrap .holding { border-bottom: 0; }
+.holding-head { cursor: default; padding-top: 0; padding-bottom: 8px; border-bottom: 1px solid var(--line); border-radius: 0; font: 500 10.5px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+.holding-head:hover { background: none; }
+.holding-head .h-col-entry, .holding-head .h-col-ret, .holding-head .h-val-head { text-align: right; }
+.h-main b { display: flex; align-items: center; gap: 0; white-space: nowrap; }
+.type-tag {
+  margin-left: 8px; padding: 2px 7px; border-radius: 999px; font: 500 10px var(--mono); letter-spacing: 0.04em;
+  color: var(--tag); background: color-mix(in srgb, var(--tag) 12%, transparent); border: 1px solid color-mix(in srgb, var(--tag) 30%, transparent);
+}
+.h-share { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; }
+.h-share > span { font: 11px var(--mono); color: var(--text-2); min-width: 40px; text-align: right; }
+.h-num { display: grid; text-align: right; gap: 2px; }
+.h-num b { font: 500 13px var(--mono); }
+.h-num b.is-found { color: var(--text-2); }
+.h-num .muted { font: 11px var(--mono); }
+.h-chev { color: var(--text-3); display: grid; place-items: center; transition: transform 0.25s var(--ease), color 0.15s; }
+.holding:hover .h-chev { color: var(--text); }
+.holding-wrap.is-open .h-chev { transform: rotate(180deg); color: var(--you); }
+.holding-detail { padding: 2px 4px 14px; }
+.position-card.is-inline {
+  padding: 18px 20px; border-radius: 14px; background: rgba(3, 6, 12, 0.35); border: 1px solid var(--line);
+  animation: pd-open 0.3s var(--ease) both; transform-origin: top center;
+}
+@keyframes pd-open { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.position-card.is-inline .pd-chart svg, .position-card.is-inline .pd-dots { height: 120px; }
+.position-card.is-inline .pd-grid { grid-template-columns: repeat(3, 1fr); gap: 0 22px; }
+.position-card.is-inline .pd-grid div { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 3px; padding: 10px 0; }
+.position-card.is-inline .pd-grid dt { font-size: 11.5px; }
+.position-card.is-inline .pd-grid dd { text-align: left; }
+@media (max-width: 1100px) {
+  .holdings-wide { grid-template-columns: 1fr; }
+  .holdings-side { position: static; grid-template-columns: 1fr; }
+  .holdings-side .donut-row { flex-direction: row; flex-wrap: wrap; }
+}
+@media (max-width: 900px) {
+  .grid-2.is-even { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+  .holding { grid-template-columns: minmax(120px, 1.4fr) minmax(80px, 0.9fr) minmax(80px, 0.9fr) 16px; gap: 12px; }
+  .holding .h-col-entry, .holding .h-share { display: none; }
+  .holding-head .h-col-entry { display: none; }
+  .holding-head > :nth-child(2) { display: none; }
+  .position-card.is-inline .pd-grid { grid-template-columns: 1fr 1fr; }
+}

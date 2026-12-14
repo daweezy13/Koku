@@ -1,3 +1,4 @@
+import type { CoinType } from '../../api/_lib/categories';
 import type { PricePoint } from './analytics';
 
 export interface ApiHolding {
@@ -85,6 +86,11 @@ export interface ApiRivals {
 
 export const fetchRegret = (address: string, held: string[] = []) =>
   get<ApiRegret>(`/api/regret?address=${encodeURIComponent(address)}${held.length ? `&held=${held.map(encodeURIComponent).join(',')}` : ''}`);
+
+export interface ApiCategories { tokens: { mint: string; type: CoinType; categories: string[] }[]; fetchedAt: string }
+
+export const fetchCategories = (tokens: { mint: string; coinId: string | null }[]) =>
+  get<ApiCategories>(`/api/categories?tokens=${tokens.map((t) => encodeURIComponent(t.coinId ? `${t.mint}:${t.coinId}` : t.mint)).join(',')}`);
 
 export const fetchRivals = (mints: string[]) =>
   get<ApiRivals>(`/api/rivals?mints=${mints.map(encodeURIComponent).join(',')}`);

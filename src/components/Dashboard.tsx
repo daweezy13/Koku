@@ -18,7 +18,7 @@ import type { ApiRegret } from '../lib/api';
 import { buildPositions, positionStats, tradeMint, WSOL as WSOL_MINT, type Position, type PositionStats } from '../lib/positions';
 import { isStable } from '../lib/analytics';
 import { actualReturn, type ActualReason } from '../lib/actual';
-import { useWalk, walkComplete } from '../lib/walkthrough';
+import { restartWalk, useWalk, walkComplete } from '../lib/walkthrough';
 
 type State = ReturnType<typeof useKoku>;
 const NONE: never[] = [];
@@ -28,7 +28,7 @@ export const TABS = [
   { id: 'holdings', label: 'Holdings', title: 'Holdings and PnL', blurb: 'What you hold today, and what your trades have made or lost.' },
   { id: 'benchmarks', label: 'Benchmarks', title: 'The benchmark race', blurb: 'How $100 in your portfolio did against $100 in gold, Bitcoin and the S&P 500, and the risk each one took.' },
   { id: 'exits', label: 'Exits', title: 'Exit review', blurb: 'Every coin you sold in the last 6 months, valued today and at its later peak, plus how an exit plan would have done.' },
-  { id: 'leaderboard', label: 'Leaderboard', title: 'You vs the top traders', blurb: 'How you rank against the 50 most profitable wallets on your biggest coins.' },
+  { id: 'leaderboard', label: 'Leaderboard', title: 'You vs the top traders', blurb: 'How you rank against the 50 most profitable wallets on the coins you’ve bought the most of.' },
 ] as const;
 export type TabId = (typeof TABS)[number]['id'];
 
@@ -122,6 +122,7 @@ export default function Dashboard({ address, days, onDays, tab, onTab, state }: 
             rivals={rivals}
             typeOf={coinTypes.typeOf}
             onTab={go}
+            onGuide={walk.active ? undefined : restartWalk}
           />
         )}
 
@@ -260,7 +261,7 @@ function NextStep({ tab, onTab, onClose }: { tab: TabId; onTab: (t: TabId) => vo
         <button className="next-step" onClick={() => onTab('overview')}>
           <span className="next-label">You’ve seen it all</span>
           <span className="next-title">Back to the overview <Arrow back /></span>
-          <span className="next-blurb">These guide cards go away now. Take the tour again any time to bring them back.</span>
+          <span className="next-blurb">These guide cards go away now. Tap Show the guide on the overview to bring them back.</span>
         </button>
         {close}
       </div>
@@ -311,9 +312,11 @@ interface OverviewProps {
   rivals: ReturnType<typeof useRivals>;
   typeOf: (key: string) => CoinType | null;
   onTab: (t: TabId) => void;
+  /** Brings the guide cards back; only when they are hidden. */
+  onGuide?: () => void;
 }
 
-function Overview({ address, state, windowLong, days, picker, summary, regretLoading, rivals, typeOf, onTab }: OverviewProps) {
+function Overview({ address, state, windowLong, days, picker, summary, regretLoading, rivals, typeOf, onTab, onGuide }: OverviewProps) {
   const { portfolio, holdings, analysis, concentration } = state;
   const total = portfolio?.totalValueUsd ?? holdings.reduce((a, h) => a + (h.valueUsd ?? 0), 0);
   const value = useCountUp(total);
@@ -367,7 +370,10 @@ function Overview({ address, state, windowLong, days, picker, summary, regretLoa
       <section className="explore">
         <div className="explore-head">
           <h2>Explore your portfolio</h2>
-          <p>Four more views, one tap away.<span className="kbd-hint"> Press 1 to 5 to switch tabs.</span></p>
+          <p>
+            Four more views, one tap away.<span className="kbd-hint"> Press 1 to 5 to switch tabs.</span>
+            {onGuide && <> <button type="button" className="link-btn" onClick={onGuide}>Show the guide</button></>}
+          </p>
         </div>
         <div className="explore-grid">
           <Guide
@@ -671,7 +677,8 @@ function RiskPanel({ analysis, concentration }: { analysis: Analysis; concentrat
 
 function Movers({ analysis, windowLong }: { analysis: Analysis; windowLong: string }) {
   const movers = analysis.movers;
-  const top = [...movers.slice(0, 4), ...movers.slice(-3).filter((m) => !movers.slice(0, 4).includes(m))];
+  // Biggest impact first, whichever way it went; holdings that barely moved the total are left out.
+  const top = [...movers].filter((m) => Math.abs(m.contributionUsd) >= 0.5).sort((a, b) => Math.abs(b.contributionUsd) - Math.abs(a.contributionUsd)).slice(0, 7);
   const maxAbs = Math.max(1, ...top.map((m) => Math.abs(m.contributionUsd)));
   return (
     <section className="card">
@@ -697,6 +704,8 @@ function Movers({ analysis, windowLong }: { analysis: Analysis; windowLong: stri
 /* ---------- Holdings ---------- */
 
 const SLICE_COLORS = SERIES_COLORS;
+/** Every token gets its own slice when they all fit; otherwise the smallest share one grey Other slice. */
+const shownSlices = (n: number) => (n <= SLICE_COLORS.length ? n : SLICE_COLORS.length - 1);
 
 function HoldingsTab({ state, regret, regretLoading, windowLong, types }: { state: State; regret: ApiRegret | null; regretLoading: boolean; windowLong: string; types: ReturnType<typeof useCoinTypes> }) {
   const pnl = state.portfolio?.pnl;
@@ -708,7 +717,7 @@ function HoldingsTab({ state, regret, regretLoading, windowLong, types }: { stat
   const [open, setOpen] = useState<string | null>(null);
   const colorOf = useMemo(() => {
     const m = new Map<string, string>();
-    positions.slice(0, 7).forEach((p, i) => m.set(p.key, SLICE_COLORS[i]));
+    positions.slice(0, shownSlices(positions.length)).forEach((p, i) => m.set(p.key, SLICE_COLORS[i]));
     return m;
   }, [positions]);
   const chartDates = useMemo(() => state.analysis?.chart.map((r) => r.date) ?? null, [state.analysis]);
@@ -772,7 +781,7 @@ function Holdings({ positions, colorOf, typeOf, typesLoading, open, onToggle, wi
   if (positions.length === 0) {
     return <section className="card"><CardHead title="Holdings" /><p className="muted">No priced tokens worth over $1 in this wallet right now.</p></section>;
   }
-  const top = positions.slice(0, 7);
+  const top = positions.slice(0, shownSlices(positions.length));
   const rest = total - top.reduce((a, p) => a + p.valueUsd, 0);
   const tokenSlices = [
     ...top.map((p) => ({ key: p.key, label: p.symbol, value: p.valueUsd, color: colorOf.get(p.key)! })),
@@ -893,13 +902,13 @@ function PositionsSummary({ stats, regret, loading, onSelect, windowLong }: { st
           sub: `coins up over ${windowLong}`,
         },
     {
-      label: 'Best position',
+      label: stats.best && (metric(stats.best) ?? 0) < 0 ? 'Fell the least' : 'Best position',
       value: stats.best ? stats.best.symbol : 'n/a',
       sub: stats.best ? <span className={tone(metric(stats.best))}>{vs(metric(stats.best))}</span> : 'Needs price history',
       key: stats.best?.key,
     },
     {
-      label: 'Worst position',
+      label: stats.worst && (metric(stats.worst) ?? 0) > 0 ? 'Gained the least' : 'Worst position',
       value: stats.worst ? stats.worst.symbol : 'n/a',
       sub: stats.worst ? <span className={tone(metric(stats.worst))}>{vs(metric(stats.worst))}</span> : 'Needs two coins with price history',
       key: stats.worst?.key,
@@ -908,7 +917,7 @@ function PositionsSummary({ stats, regret, loading, onSelect, windowLong }: { st
     {
       label: 'Most traded',
       value: loading ? 'Loading' : stats.mostTraded?.symbol ?? 'n/a',
-      sub: loading ? 'Reading your trades' : stats.mostTraded ? `${stats.mostTraded.trades} trades · ${usd(stats.mostTraded.volumeUsd, { compact: true })} volume` : 'No trades found',
+      sub: loading ? 'Reading your trades' : stats.mostTraded ? `${stats.mostTraded.trades} trades · ${usd(stats.mostTraded.volumeUsd, { compact: true })} volume${stats.tradesPartial ? ' in the sample' : ''}` : 'No trades found',
       key: stats.mostTraded?.key,
     },
     {

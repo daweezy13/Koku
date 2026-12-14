@@ -65,7 +65,7 @@ function RivalRow({ r }: { r: RivalRank }) {
       </div>
       <p className="rival-line">
         {cheaperShare !== null
-          ? <>You paid {price(r.myAvgBuyUsd)} per token versus a median of {price(r.medianAvgBuyUsd)}, less than <b>{r.cheaperThan}</b> of {r.buyersCompared} top traders.</>
+          ? <>You paid {price(r.myAvgBuyUsd)} per token versus a median of {price(r.medianAvgBuyUsd)}, cheaper than <b>{r.cheaperThan}</b> of {r.buyersCompared} top traders.</>
           : <>No buy price on record.</>}
         {' '}You realized <b className={(r.myRealizedUsd ?? 0) >= 0 ? 'up' : 'down'}>{signedUsd(r.myRealizedUsd)}</b>
         {leader && inTop ? <>, more than any other top trader</> : bestName && r.best?.realizedUsd !== null && <>; the top trader, {bestName}, made <b>{usd(r.best!.realizedUsd, { compact: true })}</b></>}.

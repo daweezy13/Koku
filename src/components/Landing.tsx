@@ -65,7 +65,7 @@ export default function Landing({ onOpen, onDemo, onSignIn, busy, onTour, profil
         <ol className="steps">
           <li><span>01</span><b>Sign in with your wallet</b><p>One free signature proves the wallet is yours. No transaction, no email, no password.</p></li>
           <li><span>02</span><b>Koku analyzes it</b><p>Koku pulls your holdings, trades and PnL from Coingecko and compares your portfolio with three benchmarks.</p></li>
-          <li><span>03</span><b>Explore five views</b><p>Start with the overview, then work through each tab. Press 1 to 5 to switch between them.</p></li>
+          <li><span>03</span><b>Explore five views</b><p>Start with the overview, then work through each tab.<span className="kbd-hint"> Press 1 to 5 to switch between them.</span></p></li>
         </ol>
       </section>
 
@@ -92,8 +92,8 @@ export default function Landing({ onOpen, onDemo, onSignIn, busy, onTour, profil
 }
 
 const FEATURES = [
-  { title: 'Overview', text: 'Your portfolio value, a clear verdict on performance, and a scorecard to post on X.' },
-  { title: 'Holdings', text: 'Everything you hold, plus realized and unrealized PnL from Coingecko.' },
+  { title: 'Overview', text: 'Your portfolio value, a clear verdict on performance, and a scorecard to share.' },
+  { title: 'Holdings', text: 'Everything you hold by token or coin type, with your entry price and realized and unrealized PnL.' },
   { title: 'Benchmarks', text: '$100 in your portfolio against gold, Bitcoin and the S&P 500, with volatility, drawdown and Sharpe side by side.' },
   { title: 'Exits', text: 'Every coin you sold in the last six months, valued today and at its later peak, plus how an exit plan would have done.' },
   { title: 'Leaderboard', text: 'Your realized profit and entry price ranked against each coin’s 50 most profitable traders.' },

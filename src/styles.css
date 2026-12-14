@@ -1136,3 +1136,5 @@ body.locked { overflow: hidden; }
   transition: color 0.2s, background 0.2s, border-color 0.2s;
 }
 .next-close:hover { color: var(--text); background: var(--surface-2); border-color: var(--line); }
+.explore-head .link-btn { margin: 0 0 0 4px; padding: 0; font-size: inherit; color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 560px) { .tab.on span { display: inline; } }

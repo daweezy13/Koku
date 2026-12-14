@@ -206,7 +206,14 @@ export function positionStats(positions: Position[], regret: ApiRegret | null): 
   // In a sampled wallet, more sells than buys may just mean missed buys, so it proves nothing.
   const before = regret?.partial ? undefined : open.filter((p) => p.trades?.heldBefore).sort((a, b) => b.valueUsd - a.valueUsd)[0];
   if (before) longestHeld = { position: before, since: null };
-  else {
+  else if (regret?.partial) {
+    // A sampled wallet: report the earliest buy Koku found among the coins held now.
+    for (const p of open) {
+      for (const f of p.tok?.buys ?? []) {
+        if (!longestHeld || f.t < longestHeld.since!) longestHeld = { position: p, since: f.t };
+      }
+    }
+  } else {
     const dated = open.filter((p) => p.trades?.heldSince != null).sort((a, b) => a.trades!.heldSince! - b.trades!.heldSince!)[0];
     if (dated) longestHeld = { position: dated, since: dated.trades!.heldSince };
   }

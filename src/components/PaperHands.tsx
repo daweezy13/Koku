@@ -38,7 +38,7 @@ export default function PaperHands({ regret, summary, holdings }: Props) {
   const ladders = useMemo(
     () => tokens
       .map((t) => ladder(t, rungs, heldNow.get(t.mint) ?? 0))
-      .filter((x): x is NonNullable<typeof x> => x !== null)
+      .filter((x): x is NonNullable<typeof x> => x !== null && Math.abs(x.edgeUsd) >= 0.5)
       .sort((a, b) => Math.abs(b.edgeUsd) - Math.abs(a.edgeUsd))
       .slice(0, LADDER_ROWS),
     [tokens, rungs, heldNow],

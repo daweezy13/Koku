@@ -127,7 +127,7 @@ export default function App() {
       )}
       {invite && !address && !toast && (
         <aside className="invite" role="status">
-          <div className="invite-copy"><b>New to Koku?</b><span>Four quick screens on what Koku shows and how to get started.</span></div>
+          <div className="invite-copy"><b>New to Koku?</b><span>A quick look at the five views, then how to get started.</span></div>
           <button className="btn btn-primary sm" onClick={() => startTour(0)}>Take the tour</button>
           <button className="icon-btn" onClick={() => { setInvite(false); markTourSeen(); }} aria-label="Dismiss">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>

@@ -18,7 +18,7 @@ const STEPS = [
   {
     kicker: 'Holdings',
     title: <>Everything you <em>hold</em>.</>,
-    text: 'Every token, what it’s worth and how much of your portfolio it makes up, with the profit or loss on each.',
+    text: 'Every token, what it’s worth and what kind of coin it is, with your entry price and the profit or loss on each.',
   },
   {
     kicker: 'Benchmarks',
@@ -33,7 +33,7 @@ const STEPS = [
   {
     kicker: 'Leaderboard',
     title: <>Ranked against the <em>best</em>.</>,
-    text: 'Your profit and entry price, ranked against the 50 most profitable traders on your biggest coins. Then share your scorecard in one tap.',
+    text: 'Your profit and entry price, ranked against the 50 most profitable traders on the coins you’ve bought the most of.',
   },
 ] as const;
 

@@ -127,6 +127,19 @@ npm run build   # type-check and production build
 | `COINGECKO_API_KEY` | server only | Your Coingecko Pro API key. Never commit it. |
 | `VITE_DEMO_ADDRESS` | browser, optional | Overrides the public Solana address behind the "Try a demo wallet" button |
 
+## Demo video
+
+The demo video is a [Remotion](https://www.remotion.dev) project in [`video/`](video). It uses real screenshots of the live app on the demo wallet, with titles in Koku's own fonts and colours. It runs about 1 minute 48 seconds.
+
+```bash
+cd video
+npm install
+npx remotion studio                                    # preview and tweak in the browser
+npx remotion render KokuDemo out/koku-demo.mp4         # export a 1080p MP4
+```
+
+Scenes, captions and camera moves are in `video/src/Root.tsx`. The screenshots are in `video/public/screens`.
+
 ## Deploy
 
 Import the repo into Vercel, set `COINGECKO_API_KEY` in the project's environment variables, and deploy. The `/api` routes run as Vercel Edge Functions; everything else is a static Vite build.

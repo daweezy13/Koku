@@ -1115,3 +1115,10 @@ body.locked { overflow: hidden; }
   .paper-hero > div:first-child { flex: 1; min-width: 0; }
   .paper-score svg { width: 84px; height: 84px; }
 }
+.rival-key { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 14px; font-size: 12.5px; color: var(--text-3); }
+.rival-key-scale { display: inline-flex; gap: 14px; font: 500 10.5px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
+.rival-key-scale i { font-style: normal; }
+.rival-key-scale i.up { color: var(--up); }
+.rival-key-scale i.down { color: var(--down); }
+.rival-key-scale i.up::before { content: '← '; }
+.rival-key-scale i.down::after { content: ' →'; }

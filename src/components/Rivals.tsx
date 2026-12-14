@@ -25,6 +25,12 @@ export default function Rivals({ ranks, loading, error, asked, missing }: Props)
         <p className="muted">None of your coins have a leaderboard yet. Coingecko only ranks traders on some tokens, mostly ones launched since September 2023.</p>
       )}
       {ranks.length > 0 && (
+        <p className="rival-key">
+          <span>The dot is your entry price among the top traders’ entries.</span>
+          <span className="rival-key-scale"><i className="up">Cheaper</i><i className="down">Pricier</i></span>
+        </p>
+      )}
+      {ranks.length > 0 && (
         <div className="rival-list">
           {ranks.map((r) => <RivalRow key={r.mint} r={r} />)}
         </div>

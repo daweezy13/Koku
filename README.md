@@ -9,10 +9,10 @@ The app is organised as five tabs, with a guided overview that points to each on
 | Tab | What it answers |
 | --- | --- |
 | Overview | Portfolio value, a plain-English verdict, the three scorecards, and a guide with a live teaser for every other tab |
+| Holdings | An allocation donut by token or by coin type, every token with its entry price and return, and realized and unrealized PnL |
 | Benchmarks | The race chart, the standings against up to 3 other wallets, risk side by side, and what drove the return |
 | Exits | The exit review and exit ladder what-ifs, with a price chart of your buys and sells for each coin you sold |
-| Leaderboard | Your rank against each coin's top traders |
-| Holdings | An interactive allocation chart, every token held, and realized and unrealized PnL |
+| Leaderboard | Your rank and entry price against each coin's top traders |
 
 Then it gets personal:
 
@@ -29,7 +29,31 @@ Built for **Long Tail: a Coingecko API Hackathon on Solana**, Trading & Financia
 
 ## Screenshots
 
-_Add 2–4 screenshots or GIFs to `docs/` and link them here._
+All five tabs on the demo wallet, 90-day window.
+
+**Overview.** The verdict, the three benchmark scorecards and top holdings with coin types.
+
+![Overview](docs/screenshots/overview.png)
+
+**Holdings.** The allocation donut and a holding opened to show its price chart with buys and sells, entry price and return.
+
+![Holdings](docs/screenshots/holdings.png)
+
+**Benchmarks.** $100 in the portfolio racing $100 in gold, Bitcoin and the S&P 500.
+
+![Benchmarks](docs/screenshots/benchmarks.png)
+
+**Exits.** What each sale fetched, what it would be worth today and at its later peak.
+
+![Exits](docs/screenshots/exits.png)
+
+**Leaderboard.** Rank and entry price against the 50 most profitable wallets on each coin.
+
+![Leaderboard](docs/screenshots/leaderboard.png)
+
+**On a phone.**
+
+<img src="docs/screenshots/phone-overview.png" alt="Koku overview on a phone" width="320">
 
 ## How it works
 

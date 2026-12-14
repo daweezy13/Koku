@@ -277,7 +277,7 @@ function RankVisual() {
       <div className="tv-head"><span>Top 50 traders on COIN A</span><b>#12</b></div>
       <div className="tv-track"><i style={{ left: '24%' }} /></div>
       <div className="tv-scale"><span>#1</span><span>#25</span><span>#50</span></div>
-      <p>You paid less than <b>38</b> of the top 50 and made <b className="up">+$4.2K</b>.</p>
+      <p>Your entry was cheaper than <b>38</b> of the top 50, and you’re up <b className="up">+$4.2K</b>.</p>
     </div>
   );
 }

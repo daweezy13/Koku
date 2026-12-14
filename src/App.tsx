@@ -96,7 +96,7 @@ export default function App() {
           {address && <WalletPill address={address} label={saved?.label} />}
           {address && isDemo && (
             <button className="btn btn-primary sm" onClick={() => void signIn.run()} disabled={signIn.busy}>
-              <PhantomGlyph /> {signIn.busy ? 'Confirm in your wallet…' : 'Sign in with yours'}
+              <PhantomGlyph /> {signIn.busy ? <><span className="long">Confirm in your wallet…</span><span className="short">Confirm…</span></> : <><span className="long">Sign in with yours</span><span className="short">Sign in</span></>}
             </button>
           )}
           {address && (

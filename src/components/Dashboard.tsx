@@ -955,7 +955,10 @@ function PositionsSummary({ stats, regret, loading, onSelect, windowLong }: { st
 
 function PositionDetail({ p, color, type, windowLong, regret, regretLoading, prices, dates }: { p: Position; color: string; type: CoinType | null; windowLong: string; regret: ApiRegret | null; regretLoading: boolean; prices: (number | null)[] | null; dates: string[] | null }) {
   const t = p.trades;
-  const heldLabel = !t ? '—' : t.heldSince !== null ? day(t.heldSince) : t.heldBefore && !regret?.partial ? `Before ${regret ? day(windowStart(regret)) : '6 months ago'}` : '—';
+  const firstFound = p.tok?.buys.length ? Math.min(...p.tok.buys.map((f) => f.t)) : null;
+  const heldLabel = !t ? '—'
+    : regret?.partial ? (firstFound !== null ? day(firstFound) : '—')
+    : t.heldSince !== null ? day(t.heldSince) : t.heldBefore ? `Before ${regret ? day(windowStart(regret)) : '6 months ago'}` : '—';
   const rows: { label: string; value: ReactNode }[] = [
     p.avgBuyUsd === null && p.foundAvgUsd !== null
       ? { label: 'Average of buys found', value: price(p.foundAvgUsd) }
@@ -1109,7 +1112,7 @@ function Donut({ slices, total, hover, onHover, title, file }: { slices: Slice[]
       <ul className="donut-legend">
         {slices.map((s) => (
           <li key={s.key} className={hover === s.key ? 'lit' : hover ? 'dim' : ''} onMouseEnter={() => onHover(s.key)} onMouseLeave={() => onHover(null)} onClick={() => onHover(hover === s.key ? null : s.key)}>
-            <i style={{ background: s.color }} />{s.label}<b>{((s.value / total) * 100).toFixed(1)}%</b>
+            <i style={{ background: s.color }} /><span className="dl-name">{s.label}</span><b>{((s.value / total) * 100).toFixed(1)}%</b>
           </li>
         ))}
       </ul>

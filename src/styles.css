@@ -1122,5 +1122,7 @@ body.locked { overflow: hidden; }
 .rival-key-scale i.down { color: var(--down); }
 .rival-key-scale i.up::before { content: '← '; }
 .rival-key-scale i.down::after { content: ' →'; }
-.rival-key { display: grid; gap: 8px; }
-.rival-key-scale { display: flex; justify-content: space-between; padding: 0 18px; }
+@media (max-width: 760px) {
+  .rival-key { display: grid; gap: 8px; }
+  .rival-key-scale { display: flex; justify-content: space-between; padding: 0 18px; }
+}

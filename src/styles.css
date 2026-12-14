@@ -1099,3 +1099,9 @@ body.locked { overflow: hidden; }
 .th-name b { display: flex; align-items: center; }
 .th-name .type-tag { font-size: 9.5px; padding: 1px 6px; }
 @media (hover: none) { .kbd-hint { display: none; } }
+.change-btn svg { display: none; }
+@media (max-width: 560px) {
+  .who .btn.change-btn { display: inline-flex; padding: 8px; }
+  .change-btn svg { display: block; }
+  .change-btn span { display: none; }
+}

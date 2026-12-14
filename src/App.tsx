@@ -98,7 +98,12 @@ export default function App() {
               <PhantomGlyph /> {signIn.busy ? 'Confirm in your wallet…' : 'Sign in with yours'}
             </button>
           )}
-          {address && <button className="btn btn-quiet sm" onClick={reset}>Change wallet</button>}
+          {address && (
+            <button className="btn btn-quiet sm change-btn" onClick={reset} aria-label="Change wallet" title="Change wallet">
+              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M3 5.5h9.5L10 3M13 10.5H3.5L6 13" /></svg>
+              <span>Change wallet</span>
+            </button>
+          )}
           {profile
             ? <ProfileMenu profile={profile} current={address} onOpen={(a) => guardedOpen(a)} onEdit={() => setEditing(true)} onTour={() => startTour(0)} onSignOut={leave} />
             : address && !isDemo && <button className="btn btn-ghost sm" onClick={() => startTour(PROFILE_STEP, address)}>Create profile</button>}

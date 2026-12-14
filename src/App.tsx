@@ -11,6 +11,7 @@ import { DEMO_ADDRESS, disconnectWallet, isSolanaAddress } from './lib/wallet';
 import { canOpen, signOut, useSignIn, useVerified } from './lib/auth';
 import { PhantomGlyph } from './components/icons';
 import { shortAddress } from './lib/format';
+import { CoingeckoCredit } from './components/CoingeckoCredit';
 
 function readUrl(): { address: string | null; blocked: boolean; days: WindowDays; tab: TabId } {
   const p = new URLSearchParams(window.location.search);
@@ -131,9 +132,7 @@ export default function App() {
       {editing && <ProfileSheet onClose={() => setEditing(false)} onOpen={(a, d) => { setEditing(false); guardedOpen(a, d); }} />}
 
       <footer className="footer">
-        <a className="attribution" href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer">
-          Data by Coingecko API
-        </a>
+        <CoingeckoCredit />
         <p>
           Holdings, trades and PnL come from Coingecko’s onchain data for Solana. The benchmark race uses today’s holdings
           and daily closing prices, so trades made during the period don’t affect it. Not financial advice.

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { toCanvas } from 'html-to-image';
 import { LogoMark } from './Logo';
 import { BRAND } from '../lib/brand';
+import { COINGECKO_SYMBOL } from './CoingeckoCredit';
 
 // Wraps a chart of the person’s own data: an optional faint Koku mark behind it (the race only), and a
 // button at the top right that copies, downloads or shares the chart as a
@@ -66,7 +67,14 @@ export default function ChartFrame({ title, file, className = '', mark = false, 
     ctx.fillStyle = BRAND.slate500;
     ctx.font = `500 ${11 * scale}px ${font('--mono', 'monospace')}`;
     ctx.textAlign = 'right';
-    ctx.fillText(`${window.location.host} · Data by Coingecko API`, out.width - pad, out.height - foot / 2 - pad / 4);
+    const credit = `${window.location.host} · Data by Coingecko API`;
+    const creditY = out.height - foot / 2 - pad / 4;
+    ctx.fillText(credit, out.width - pad, creditY);
+    const gecko = await loadImage(COINGECKO_SYMBOL).catch(() => null);
+    if (gecko) {
+      const g = 14 * scale;
+      ctx.drawImage(gecko, out.width - pad - ctx.measureText(credit).width - g - 7 * scale, creditY - g / 2, g, g);
+    }
     return new Promise((resolve, reject) => out.toBlob((b) => (b ? resolve(b) : reject(new Error('No image'))), 'image/png'));
   };
 
@@ -121,4 +129,13 @@ export default function ChartFrame({ title, file, className = '', mark = false, 
       </div>
     </div>
   );
+}
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const im = new Image();
+    im.onload = () => resolve(im);
+    im.onerror = reject;
+    im.src = src;
+  });
 }

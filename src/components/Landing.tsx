@@ -2,6 +2,7 @@ import { DEMO_ADDRESS } from '../lib/wallet';
 import { PhantomGlyph } from './icons';
 import HeroRace from './HeroRace';
 import type { Profile } from '../lib/profile';
+import { CoingeckoCredit } from './CoingeckoCredit';
 
 const DEMO = DEMO_ADDRESS;
 
@@ -32,7 +33,7 @@ export default function Landing({ onOpen, onDemo, onSignIn, busy, onTour, profil
               )}
             </div>
           ) : (
-            <p className="kicker"><span className="kicker-dot" />Built on Solana · Data by Coingecko API</p>
+            <p className="kicker"><span className="kicker-dot" />Built on Solana · <CoingeckoCredit inline /></p>
           )}
           <h1 className="display">
             Is your portfolio <em>actually</em> beating the market?

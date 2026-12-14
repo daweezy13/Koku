@@ -1110,3 +1110,8 @@ body.locked { overflow: hidden; }
 .risk-row.is-on { background: var(--surface); }
 .risk-hint { margin: 10px 6px 0; min-height: 2.8em; font-size: 12.5px; line-height: 1.45; color: var(--text-3); }
 .risk-hint b { color: var(--text-2); font-weight: 600; }
+@media (max-width: 760px) {
+  .paper-hero { flex-direction: row; align-items: flex-start; gap: 12px; }
+  .paper-hero > div:first-child { flex: 1; min-width: 0; }
+  .paper-score svg { width: 84px; height: 84px; }
+}

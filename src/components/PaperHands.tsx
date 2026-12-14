@@ -152,7 +152,7 @@ export default function PaperHands({ regret, summary, holdings }: Props) {
           <div className="ladder-head">
             <div>
               <h3>What if you’d sold in stages?</h3>
-              <p className="muted">Sell a quarter at each multiple of your average entry price and keep the last quarter, compared with what you actually did. Shown for the {ladders.length} coins where it mattered most.</p>
+              <p className="muted">Sell a quarter at each multiple of your average entry price and keep the last quarter, compared with what you actually did. {ladders.length === 1 ? `Shown for ${ladders[0].symbol}, the coin where the trade data is complete enough to compare.` : `Shown for the ${ladders.length} coins where it mattered most.`}</p>
             </div>
             <div className="pills" role="tablist" aria-label="Exit plan">
               {LADDERS.map((l) => (
@@ -163,7 +163,7 @@ export default function PaperHands({ regret, summary, holdings }: Props) {
             </div>
           </div>
           <p className="ladder-total">
-            Across these {ladders.length} coins, this plan would have left you <b className={ladderTotal >= 0 ? 'up' : 'down'}>{usd(Math.abs(ladderTotal), { compact: true })}</b> {ladderTotal >= 0 ? 'better off' : 'worse off'} than your actual trades.
+            {ladders.length === 1 ? 'On this coin' : `Across these ${ladders.length} coins`}, this plan would have left you <b className={ladderTotal >= 0 ? 'up' : 'down'}>{usd(Math.abs(ladderTotal), { compact: true })}</b> {ladderTotal >= 0 ? 'better off' : 'worse off'} than your actual trades.
           </p>
           <div className="rungs">
             {ladders.map((l) => (

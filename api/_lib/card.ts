@@ -207,7 +207,7 @@ export function cardTree(c: CardInput, host: string, theme: CardTheme = 'night')
       div({ marginTop: 'auto', alignItems: 'flex-end', justifyContent: 'space-between' }, [
         div({ flexDirection: 'column' }, [
           div({}, stats),
-          div({ marginTop: 18, alignItems: 'center', fontFamily: MONO, fontSize: 14, letterSpacing: 1, color: faint }, [img(CG_SYMBOL, 20, { marginRight: 8 }), 'Data by Coingecko API']),
+          div({ marginTop: 18, alignItems: 'center', fontFamily: MONO, fontSize: 14, letterSpacing: 1, color: faint }, ['Data by', img(CG_SYMBOL, 20, { marginLeft: 8 })]),
         ]),
         div({ flexShrink: 0, whiteSpace: 'nowrap', fontFamily: MONO, fontWeight: 500, fontSize: 19, color: gold ? ink : IVORY, padding: '10px 16px', borderRadius: 999, background: gold ? 'rgba(255,255,255,0.35)' : 'rgba(6,10,19,0.62)', border: `1px solid ${line}` }, host),
       ]),

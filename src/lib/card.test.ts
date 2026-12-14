@@ -17,7 +17,8 @@ describe('share card', () => {
     expect(tree).toContain('Beat gold and the S&P\u00a0500');
     expect(tree).toContain('TRAILED');
     expect(cardHeadline(parseCard(new URLSearchParams('r=-5&gold=-1&btc=-1&spx=-2'))!)).toBe('Trailed all three benchmarks');
-    expect(tree).toContain('Data by Coingecko API');
+    expect(tree).toContain('Data by');
+    expect(tree).toContain('data:image/png;base64');
     expect(compactUsd(-12345)).toBe('$12.3K');
   });
 });

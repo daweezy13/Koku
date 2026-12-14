@@ -67,13 +67,15 @@ export default function ChartFrame({ title, file, className = '', mark = false, 
     ctx.fillStyle = BRAND.slate500;
     ctx.font = `500 ${11 * scale}px ${font('--mono', 'monospace')}`;
     ctx.textAlign = 'right';
-    const credit = `${window.location.host} · Data by Coingecko API`;
     const creditY = out.height - foot / 2 - pad / 4;
-    ctx.fillText(credit, out.width - pad, creditY);
     const gecko = await loadImage(COINGECKO_SYMBOL).catch(() => null);
+    const g = 14 * scale;
+    const right = out.width - pad;
     if (gecko) {
-      const g = 14 * scale;
-      ctx.drawImage(gecko, out.width - pad - ctx.measureText(credit).width - g - 7 * scale, creditY - g / 2, g, g);
+      ctx.drawImage(gecko, right - g, creditY - g / 2, g, g);
+      ctx.fillText(`${window.location.host} · Data by`, right - g - 6 * scale, creditY);
+    } else {
+      ctx.fillText(`${window.location.host} · Data by Coingecko API`, right, creditY);
     }
     return new Promise((resolve, reject) => out.toBlob((b) => (b ? resolve(b) : reject(new Error('No image'))), 'image/png'));
   };

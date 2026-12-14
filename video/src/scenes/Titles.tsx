@@ -76,7 +76,14 @@ export const Hindsight: React.FC<{ frames: number; days: number; stakes: Stake[]
         </div>
       </div>
 
-      <div style={{ position: 'absolute', left: 150, top: 470, right: 150 }}>
+      <div style={{ position: 'absolute', left: 150, top: 424, right: 150 }}>
+        <div style={{ ...useRise(starts[0] + 14, 10), display: 'flex', alignItems: 'flex-end', height: 46, font: `500 20px ${fonts.mono}`, letterSpacing: '0.14em', textTransform: 'uppercase' }}>
+          <div style={{ width: 300 }} />
+          <div style={{ position: 'relative', width: track, height: '100%' }}>
+            <span style={{ position: 'absolute', right: track - (track * 100) / top + 14, bottom: 0, color: c.slate500, whiteSpace: 'nowrap' }}>$100, {days} days ago</span>
+          </div>
+          <div style={{ flex: 1, textAlign: 'right', color: c.gold400 }}>Worth today</div>
+        </div>
         {stakes.map((s, i) => {
           const local = frame - starts[i] - 14;
           const show = spring({ frame: local, fps, config: { damping: 200 }, durationInFrames: 18 });

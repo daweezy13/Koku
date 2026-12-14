@@ -1126,3 +1126,13 @@ body.locked { overflow: hidden; }
   .rival-key { display: grid; gap: 8px; }
   .rival-key-scale { display: flex; justify-content: space-between; padding: 0 18px; }
 }
+
+/* Guide cards: a close button so they can be put away */
+.next-wrap { position: relative; display: grid; }
+.next-wrap .next-step { padding-right: 56px; }
+.next-close {
+  position: absolute; top: 18px; right: 14px; display: inline-grid; place-items: center; width: 30px; height: 30px;
+  border-radius: 999px; border: 1px solid transparent; background: transparent; color: var(--text-3); cursor: pointer;
+  transition: color 0.2s, background 0.2s, border-color 0.2s;
+}
+.next-close:hover { color: var(--text); background: var(--surface-2); border-color: var(--line); }

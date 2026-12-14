@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import Onboarding, { PROFILE_STEP } from './components/Onboarding';
 import { ProfileMenu, ProfileSheet } from './components/Profile';
 import { addWallet, markTourSeen, tourSeen, useProfile } from './lib/profile';
+import { restartWalk } from './lib/walkthrough';
 import Landing from './components/Landing';
 import Dashboard, { TABS, type TabId } from './components/Dashboard';
 import { Logo } from './components/Logo';
@@ -68,7 +69,7 @@ export default function App() {
     setInvite(false);
     window.scrollTo({ top: 0 });
   };
-  const startTour = (step = 0, prefill: string | null = null) => { setInvite(false); setTour({ step, prefill }); };
+  const startTour = (step = 0, prefill: string | null = null) => { setInvite(false); if (step === 0) restartWalk(); setTour({ step, prefill }); };
   const saved = address ? profile?.wallets.find((w) => w.address === address) : undefined;
   // Signing in saves the wallet: straight into the profile, or into a new one.
   const signedIn = (a: string) => {

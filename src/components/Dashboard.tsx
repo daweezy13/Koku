@@ -18,6 +18,7 @@ import type { ApiRegret } from '../lib/api';
 import { buildPositions, positionStats, tradeMint, WSOL as WSOL_MINT, type Position, type PositionStats } from '../lib/positions';
 import { isStable } from '../lib/analytics';
 import { actualReturn, type ActualReason } from '../lib/actual';
+import { useWalk, walkComplete } from '../lib/walkthrough';
 
 type State = ReturnType<typeof useKoku>;
 const NONE: never[] = [];
@@ -64,11 +65,18 @@ export default function Dashboard({ address, days, onDays, tab, onTab, state }: 
   const compare = useCompare(benchSeen ? compareEntries : NONE, days, chartDates);
   const raceExtra = useMemo(() => compare.lines.filter((l) => l.stats), [compare.lines]);
 
+  // The Next cards guide a first walk through the tabs, then step aside.
+  const walk = useWalk();
+  const { see, finish: endWalk } = walk;
+  useEffect(() => { see(tab); }, [tab, see]);
+  const walkDone = walkComplete(walk.walk, TABS.map((t) => t.id));
+
   const go = useCallback((t: TabId) => {
+    if (walkDone && t !== tab) endWalk();
     onTab(t);
     const bar = document.querySelector('.tabbar');
     if (bar && bar.getBoundingClientRect().top < 0) window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [onTab]);
+  }, [onTab, walkDone, tab, endWalk]);
 
   // Number keys 1-5 jump between tabs, unless the person is typing.
   useEffect(() => {
@@ -162,7 +170,7 @@ export default function Dashboard({ address, days, onDays, tab, onTab, state }: 
           <HoldingsTab state={state} regret={regret.data} regretLoading={regret.loading} windowLong={win.long} types={coinTypes} />
         )}
 
-        <NextStep tab={tab} onTab={go} />
+        {walk.active && <NextStep tab={tab} onTab={go} onClose={endWalk} />}
       </div>
     </div>
   );
@@ -238,23 +246,35 @@ function TabIcon({ id }: { id: TabId }) {
   );
 }
 
-function NextStep({ tab, onTab }: { tab: TabId; onTab: (t: TabId) => void }) {
+function NextStep({ tab, onTab, onClose }: { tab: TabId; onTab: (t: TabId) => void; onClose: () => void }) {
   const i = TABS.findIndex((t) => t.id === tab);
   const next = TABS[i + 1];
+  const close = (
+    <button className="next-close" onClick={onClose} aria-label="Hide the guide cards" title="Hide the guide cards">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+    </button>
+  );
   if (!next) {
     return (
-      <button className="next-step" onClick={() => onTab('overview')}>
-        <span className="next-label">You’ve seen it all</span>
-        <span className="next-title">Back to the overview <Arrow back /></span>
-      </button>
+      <div className="next-wrap">
+        <button className="next-step" onClick={() => onTab('overview')}>
+          <span className="next-label">You’ve seen it all</span>
+          <span className="next-title">Back to the overview <Arrow back /></span>
+          <span className="next-blurb">These guide cards go away now. Take the tour again any time to bring them back.</span>
+        </button>
+        {close}
+      </div>
     );
   }
   return (
-    <button className="next-step" onClick={() => onTab(next.id)}>
-      <span className="next-label">Next · {i + 2} of {TABS.length}</span>
-      <span className="next-title">{next.title} <Arrow /></span>
-      <span className="next-blurb">{next.blurb}</span>
-    </button>
+    <div className="next-wrap">
+      <button className="next-step" onClick={() => onTab(next.id)}>
+        <span className="next-label">Next · {i + 2} of {TABS.length}</span>
+        <span className="next-title">{next.title} <Arrow /></span>
+        <span className="next-blurb">{next.blurb}</span>
+      </button>
+      {close}
+    </div>
   );
 }
 

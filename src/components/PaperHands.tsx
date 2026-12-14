@@ -89,7 +89,7 @@ export default function PaperHands({ regret, summary, holdings }: Props) {
               : <>Your exits saved you <span className="up">{usd(-net, { compact: true })}</span>.</>}
           </h2>
           <p className="verdict-sub">
-            {summary.earlyCount} sold too early, {summary.goodCount} timed well{summary.noPriceCount ? `, ${summary.noPriceCount} with no price today` : ''}.
+            {exitCounts(summary)}
             {summary.topMissedUsd > 0 && <> Selling each at its later peak would have added <b>{usd(summary.topMissedUsd, { compact: true })}</b>.</>}
           </p>
         </div>
@@ -185,6 +185,14 @@ export default function PaperHands({ regret, summary, holdings }: Props) {
       </p>
     </section>
   );
+}
+
+function exitCounts(s: RegretSummary): string {
+  const coins = (n: number) => `${n} ${n === 1 ? 'coin' : 'coins'}`;
+  const tail = s.noPriceCount ? ` ${coins(s.noPriceCount)} had no price today.` : '';
+  if (s.earlyCount === 0 && s.goodCount > 0) return `All ${coins(s.goodCount)} you sold are worth less today.${tail}`;
+  if (s.goodCount === 0 && s.earlyCount > 0) return `All ${coins(s.earlyCount)} you sold are worth more today.${tail}`;
+  return `${coins(s.earlyCount)} sold too early, ${s.goodCount} timed well.${tail}`;
 }
 
 /** Share of sold value that would be worth more today: 0 = perfect exits. */

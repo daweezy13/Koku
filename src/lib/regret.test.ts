@@ -99,6 +99,9 @@ describe('ladder', () => {
     const r = ladder(tok({ sells: [fill(1 * D + 10, 300, 2)] }), [{ mult: 2, frac: 0.25 }], 0)!;
     expect(r.actualUsd).toBe(200);
   });
+  it('leaves a coin out when most of what was bought is neither sold nor held', () => {
+    expect(ladder(tok({ sells: [] }), [{ mult: 2, frac: 0.25 }], 0)).toBeNull();
+  });
 });
 
 describe('summarize', () => {

@@ -195,6 +195,9 @@ export function ladder(tok: RegretToken, rungs: Rung[], heldNowAmount: number): 
     });
   }
 
+  // No daily price after the last buy: the plan never had a day to act on.
+  if (peak <= 0) return null;
+
   let ladderUsd = 0;
   let sold = 0;
   rungs.forEach((r, i) => {
@@ -211,6 +214,10 @@ export function ladder(tok: RegretToken, rungs: Rung[], heldNowAmount: number): 
   const soldAmt = after.reduce((s, f) => s + f.amount, 0);
   const keptAmt = Math.min(heldNowAmount, Math.max(0, boughtAmount - soldAmt));
   const actualUsd = after.reduce((s, f) => s + f.usd, 0) + keptAmt * tok.priceNow;
+  // In a sampled wallet, the sells of these tokens may fall outside the
+  // sample. If we can't place most of what was bought, the comparison would
+  // flatter the plan, so leave the coin out.
+  if (soldAmt + keptAmt < boughtAmount * 0.5) return null;
 
   return {
     mint: tok.mint,

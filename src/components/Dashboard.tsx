@@ -503,15 +503,17 @@ function ActualReturn({ analysis, days, holdings, regret, regretFailed, windowLo
 
   return (
     <div className="actual">
-      <div className="actual-figs">
+      <div className={`actual-figs ${actual.ok || actual.reason === 'loading' ? '' : 'is-single'}`}>
         <div className="actual-fig">
           <span>Today’s holdings, held all period</span>
           <b className={tone(hold)}>{pct(hold, 1)}</b>
         </div>
-        <div className={`actual-fig ${actual.ok ? '' : 'is-off'}`}>
-          <span>What actually happened, trades included</span>
-          <b className={actual.ok ? tone(actual.returnPct) : ''}>{actual.ok ? pct(actual.returnPct, 1) : '–'}</b>
-        </div>
+        {(actual.ok || actual.reason === 'loading') && (
+          <div className={`actual-fig ${actual.ok ? '' : 'is-off'}`}>
+            <span>What actually happened, trades included</span>
+            <b className={actual.ok ? tone(actual.returnPct) : ''}>{actual.ok ? pct(actual.returnPct, 1) : '–'}</b>
+          </div>
+        )}
       </div>
       <p className="actual-take">{take}</p>
       {actual.ok && actual.swaps && (
@@ -600,14 +602,17 @@ function RiskPanel({ analysis, concentration }: { analysis: Analysis; concentrat
     { label: 'Return', you: 'totalReturnPct', hint: 'Change from the start to the end of the period.', fmt: (n) => pct(n), better: 'high' },
     { label: 'Volatility', you: 'annualizedVolPct', hint: 'How much it swung, annualized.', fmt: (n) => pct(n, 0, false), better: 'low' },
     { label: 'Worst drop', you: 'maxDrawdownPct', hint: 'Largest drop from a peak, whether or not it recovered.', fmt: (n) => pct(n), better: 'high' },
-    { label: 'Sharpe', you: 'sharpe', hint: 'Return per unit of volatility, annualized, assuming cash earns 0%. Less reliable over short periods.', fmt: (n) => (n === null || n === undefined ? '–' : n.toFixed(2)), better: 'high' },
+    { label: 'Sharpe', you: 'sharpe', hint: 'Return per unit of volatility, annualized, assuming cash earns 0%. Less reliable over short periods.', fmt: (n) => (n === null || n === undefined ? '–' : n.toFixed(2).replace('-', '−')), better: 'high' },
     { label: 'Worst day', you: 'worstDayPct', hint: 'The worst single day in the period.', fmt: (n) => pct(n), better: 'high' },
   ];
+  const [hint, setHint] = useState<string | null>(null);
+  const [pinned, setPinned] = useState<string | null>(null);
+  const shown = hint ?? pinned;
   const cols = [{ label: 'You', color: YOU_COLOR, stats: analysis.you }, ...analysis.benchmarks.map((b) => ({ label: b.label, color: b.color, stats: b.stats }))];
 
   return (
     <section className="card">
-      <CardHead title="Risk, side by side" note="Hover a row to see what it means. The best in each row is highlighted." />
+      <CardHead title="Risk, side by side" note="Tap or hover a row to see what it means. The best in each row is highlighted." />
       <div className="risk-table" role="table">
         <div className="risk-row head" role="row">
           <span role="columnheader" />
@@ -618,13 +623,23 @@ function RiskPanel({ analysis, concentration }: { analysis: Analysis; concentrat
           const defined = vals.filter((v): v is number => v !== null);
           const best = defined.length ? (r.better === 'high' ? Math.max(...defined) : Math.min(...defined)) : null;
           return (
-            <div className="risk-row" role="row" key={r.label} title={r.hint}>
+            <div
+              className={`risk-row ${shown === r.label ? 'is-on' : ''}`}
+              role="row"
+              key={r.label}
+              onMouseEnter={() => setHint(r.label)}
+              onMouseLeave={() => setHint(null)}
+              onClick={() => setPinned((p) => (p === r.label ? null : r.label))}
+            >
               <span role="rowheader">{r.label}</span>
               {vals.map((v, i) => <span key={i} role="cell" className={v !== null && v === best ? 'best' : ''}>{r.fmt(v)}</span>)}
             </div>
           );
         })}
       </div>
+      <p className="risk-hint" aria-live="polite">
+        {shown ? <><b>{shown}:</b> {rows.find((r) => r.label === shown)!.hint}</> : '\u00a0'}
+      </p>
       <div className="conc">
         <Stat k="Largest holding" v={concentration.topSymbol ? `${concentration.topSymbol} ${pct(concentration.topSharePct, 0, false)}` : '–'} hint="Share of your portfolio in your largest position." />
         <Stat k="Effective holdings" v={concentration.effectiveHoldings.toFixed(1)} hint="How many equal-sized positions your portfolio acts like. Higher means more diversified." />

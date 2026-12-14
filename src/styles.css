@@ -1105,3 +1105,8 @@ body.locked { overflow: hidden; }
   .change-btn svg { display: block; }
   .change-btn span { display: none; }
 }
+.actual-figs.is-single { grid-template-columns: 1fr; }
+.risk-row { cursor: pointer; }
+.risk-row.is-on { background: var(--surface); }
+.risk-hint { margin: 10px 6px 0; min-height: 2.8em; font-size: 12.5px; line-height: 1.45; color: var(--text-3); }
+.risk-hint b { color: var(--text-2); font-weight: 600; }

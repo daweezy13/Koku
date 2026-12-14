@@ -10,6 +10,7 @@ export function usd(n: number | null | undefined, opts: { compact?: boolean } = 
 
 export function signedUsd(n: number | null | undefined): string {
   if (n === null || n === undefined || !Number.isFinite(n)) return '–';
+  if (Math.abs(n) < 0.005) return '$0.00';
   return (n >= 0 ? '+' : '−') + usd(Math.abs(n), { compact: true });
 }
 

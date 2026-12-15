@@ -208,7 +208,7 @@ function OverviewVisual() {
     <div className="tv tv-overview">
       <div className="tv-head"><span>Portfolio value</span><span className="up">+2.1% today</span></div>
       <div className="tv-big">$12,480</div>
-      <p className="tv-verdict">Over the last 90 days, your portfolio has gained <b className="up">18.4%</b>.</p>
+      <p className="tv-verdict">Held over the last 90 days, the portfolio you have today would have gained <b className="up">18.4%</b>.</p>
       <div className="tv-chips">
         {BENCHMARKS.map((b, i) => <span key={b.id} style={{ ['--accent' as string]: b.color, animationDelay: `${150 + i * 90}ms` }}><i />vs {b.label} <b className={i === 1 ? 'down' : 'up'}>{i === 1 ? 'Behind' : 'Ahead'}</b></span>)}
       </div>

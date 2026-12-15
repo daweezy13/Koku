@@ -18,7 +18,7 @@ Built for **Long Tail: a Coingecko API Hackathon on Solana**, Analytics track.
 The track asks for insight people read and share: what the numbers mean, not just the numbers.
 
 - **The insight is hindsight.** A balance says what you have. Koku says what the same money would have done in gold, in Bitcoin, in the S&P 500, or in silver, oil, the Nasdaq, Nvidia or Tesla, over the same days, and states it as one sentence before any chart.
-- **It is accurate about its limits.** It holds today's amounts fixed and says so, leaves out any asset with no price on the first day rather than guessing, tells a busy wallet when its trades were sampled, and does not call a smaller loss a win.
+- **It is accurate about its limits.** The headline replays what the wallet holds today, not what was paid or when, and says so in the sentence itself: "Held over the last 90 days, the portfolio you have today would have lost 40%." That answers whether these were good things to hold. Whether they were traded well is answered separately, in Exits and in the actual return. Koku also leaves out any asset with no price on the first day rather than guessing, tells a busy wallet when its trades were sampled, and does not call a smaller loss a win.
 - **It is made to be shared.** One tap produces a card with the return and the gap to each reference. The link carries numbers only, never the wallet address.
 - **It only exists because of the long tail.** Tokenized gold, silver, oil and stocks sit in the same Coingecko API as a memecoin's pool candles, so a Solana wallet and the S&P 500 can be priced from one source and compared day by day.
 
@@ -153,6 +153,10 @@ npm run render:promo              # export out/koku-promo.mp4
 `npm run capture` opens the demo wallet, saves every state the videos show to `video/public/screens`, and writes the element positions and current figures to `video/src/capture.json`. Camera moves, highlights and every number on screen are built from that file, so nothing is typed in by hand and re-running it refreshes both videos when the wallet's numbers move. To capture a local build without an API key, run `npm run dev` in the repo root and pass `--url http://localhost:5173 --api https://koku-app.vercel.app`.
 
 The scenes are in `video/src/Root.tsx`. The backing track is synthesized from scratch by `npm run music` (no samples), so it is free to publish. To add narration, save it as `video/public/voiceover.mp3` and run `npm run render:voiced`; the music drops under it.
+
+## What's next
+
+The comparison is not yet matched to your cost basis: two wallets holding the same coins today get the same verdict, whenever they bought. The personal version puts each buy into the reference on the day it was made, for the amount spent, so the answer becomes "the $4,000 you put into this coin in March would be $X in gold". Koku already reads the buys; what it needs is complete trade history, which very active wallets exceed in one read today.
 
 ## Deploy
 

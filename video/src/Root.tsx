@@ -20,12 +20,12 @@ const bench = (name: string): Stake => {
   if (!b) throw new Error(`No ${name} benchmark in the capture. Run npm run capture.`);
   return { label: name, pct: b.pct, color: COLORS[name] };
 };
-const STAKES: Stake[] = [bench('Bitcoin'), bench('Gold'), bench('S&P 500'), { label: 'This wallet', pct: walletPct, color: c.gold400 }];
+const STAKES: Stake[] = [bench('Bitcoin'), bench('Gold'), bench('S&P 500'), { label: 'This wallet’s coins', pct: walletPct, color: c.gold400 }];
 const QUESTIONS = [
   <>$100 in Bitcoin, 90 days ago.</>,
   <>What if it had been <Em>gold</Em>?</>,
   <>Or the <Em>S&amp;P 500</Em>?</>,
-  <>And your <Em>wallet</Em>?</>,
+  <>And what your <Em>wallet</Em> holds?</>,
 ];
 const asOf = new Date(`${f.capturedAt}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const exit = f.exitLine.match(/(saved|cost) you (\$[\d,.]+?)\.?$/);
@@ -82,9 +82,9 @@ const overview: WalkScene = {
       actions: [{ on: o('p90'), t: 0.55, shot: 'overview-90d' }],
     },
     {
-      head: <>{f.returnDown ? 'Down' : 'Up'} <Em>{f.returnPct}</Em> over 90 days.</>,
-      sub: verdictSub,
-      secs: 5.5,
+      head: <>What you hold today, held 90 days: {f.returnDown ? 'down' : 'up'} <Em>{f.returnPct}</Em>.</>,
+      sub: `${verdictSub} It replays today’s holdings, not what you paid.`,
+      secs: 7,
       mark: o('verdict'),
     },
     {
@@ -213,7 +213,7 @@ const exits: WalkScene = {
   shot: 'exits',
   endpoint: CG('GET /onchain/networks/solana/wallets/{address}/trades'),
   beats: [
-    { head: <>Hindsight on every <Em>sale</Em>.</>, sub: 'Did selling help, or cost you?', secs: 4, focus: x('hero') },
+    { head: <>Hindsight on every <Em>sale</Em>.</>, sub: 'The chart asks what was worth holding. This asks how you traded.', secs: 5, focus: x('hero') },
     { head: exitHead, sub: 'What you sold, against what it is worth today.', secs: 5, mark: x('headline') },
     {
       head: <>Each sale, today and at its later <Em>peak</Em>.</>,
@@ -280,7 +280,7 @@ const promoWallet: WalkScene = {
   shot: 'overview-90d',
   endpoint: CG('GET /onchain/wallets/{address}/balances'),
   beats: [
-    { head: <>Koku reads your wallet and gives a plain <Em>verdict</Em>.</>, secs: 4, focus: o('hero'), mark: o('verdict') },
+    { head: <>Koku reads your wallet and gives a plain <Em>verdict</Em>.</>, sub: 'What you hold today, replayed over the period.', secs: 4.5, focus: o('hero'), mark: o('verdict') },
     { head: <>Then the <Em>what-ifs</Em>: gold, Bitcoin, the S&amp;P 500.</>, secs: 4, focus: twoCards, mark: { ...twoCards, w: 736 } },
     {
       head: <>Or {f.swapped.name}. Or oil. <Em>Your pick</Em>.</>,

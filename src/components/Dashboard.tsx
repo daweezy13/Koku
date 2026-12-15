@@ -533,12 +533,12 @@ function Verdict({ analysis, windowLong }: { analysis: Analysis; windowLong: str
   return (
     <div className="verdict">
       <h1 className="display">
-        Over {windowLong}, your portfolio has {you.totalReturnPct >= 0 ? 'gained' : 'lost'}{' '}
+        Held over {windowLong}, the portfolio you have today would have {you.totalReturnPct >= 0 ? 'gained' : 'lost'}{' '}
         <span className={tone(you.totalReturnPct)}>{pct(shown ?? 0, 1, false)}</span>
       </h1>
       <p className="verdict-sub">{line}</p>
       <p className="footnote">
-        Assumes you held today’s portfolio for the whole period, so trades within it aren’t counted.
+        This replays what you hold now, not what you paid or when you bought, so it shows whether these were good things to hold. How you traded is in Exits, and in the actual return on Benchmarks.
         {analysis.coveragePct < 99.5 && ` ${pct(analysis.coveragePct, 0, false)} of your portfolio has price history for the whole period.`}
       </p>
       <MissingNote analysis={analysis} />
@@ -619,7 +619,7 @@ function ShareButton({ analysis, days, windowLong, summary }: { analysis: Analys
   const said = verdictLine(analysis.you.totalReturnPct, ahead, behind, 'It');
   const vs = said ? ` ${said}` : '';
   const lines = [
-    `Over ${windowLong}, my Solana portfolio ${analysis.you.totalReturnPct >= 0 ? 'gained' : 'lost'} ${pct(Math.abs(analysis.you.totalReturnPct), 1, false)}.${vs}`,
+    `Held over ${windowLong}, the Solana portfolio I have today would have ${analysis.you.totalReturnPct >= 0 ? 'gained' : 'lost'} ${pct(Math.abs(analysis.you.totalReturnPct), 1, false)}.${vs}`,
   ];
   if (paperCost !== null && paperCost > 0) lines.push(`Cost of selling early (last 6 months): ${usd(paperCost, { compact: true })}.`);
   lines.push('See how yours compares on Koku.');

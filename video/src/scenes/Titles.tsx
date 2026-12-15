@@ -116,7 +116,7 @@ export const Hindsight: React.FC<{ frames: number; days: number; stakes: Stake[]
       <div style={{ position: 'absolute', left: 150, bottom: 56, right: 150, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
         <EndpointChip endpoint={{ source: 'coingecko', call: 'GET /coins/{id}/market_chart' }} note={`daily prices to ${asOf}`} />
         <div style={{ font: `400 20px ${fonts.sans}`, color: c.slate500 }}>
-          Real figures from the demo wallet on koku-app.vercel.app. The dashed line is the $100 you started with. Not financial advice.
+          Real figures from koku-app.vercel.app. The wallet line is the demo wallet’s coins of today, held the whole time. Not financial advice.
         </div>
       </div>
     </AbsoluteFill>

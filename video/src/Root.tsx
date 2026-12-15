@@ -20,7 +20,7 @@ const bench = (name: string): Stake => {
   if (!b) throw new Error(`No ${name} benchmark in the capture. Run npm run capture.`);
   return { label: name, pct: b.pct, color: COLORS[name] };
 };
-const STAKES: Stake[] = [bench('Bitcoin'), bench('Gold'), bench('S&P 500'), { label: 'This wallet’s coins', pct: walletPct, color: c.gold400 }];
+const STAKES: Stake[] = [bench('Bitcoin'), bench('Gold'), bench('S&P 500'), { label: 'This wallet', pct: walletPct, color: c.gold400 }];
 const QUESTIONS = [
   <>$100 in Bitcoin, 90 days ago.</>,
   <>What if it had been <Em>gold</Em>?</>,
@@ -34,7 +34,7 @@ const exitHead = exit ? (
 ) : (
   <>{f.exitLine}</>
 );
-const verdictSub = f.verdictSub.replace(/^You /, 'It ').replace('Gold', 'gold').replace('S&P 500', 'the S&P 500');
+const verdictSub = f.verdictSub.replace(/^You /, 'It ');
 
 const CG = (call: string) => ({ source: 'coingecko' as const, call });
 const o = (key: string) => box('overview-90d', key);
@@ -82,7 +82,7 @@ const overview: WalkScene = {
       actions: [{ on: o('p90'), t: 0.55, shot: 'overview-90d' }],
     },
     {
-      head: <>What you hold today, held 90 days: {f.returnDown ? 'down' : 'up'} <Em>{f.returnPct}</Em>.</>,
+      head: <>Today’s holdings, held 90 days: {f.returnDown ? 'down' : 'up'} <Em>{f.returnPct}</Em>.</>,
       sub: `${verdictSub} It replays today’s holdings, not what you paid.`,
       secs: 7,
       mark: o('verdict'),

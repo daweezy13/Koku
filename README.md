@@ -7,7 +7,8 @@ Koku reads any Solana wallet, prices every token with the Coingecko API, and set
 ![The same starting amount in the portfolio, gold, Bitcoin and Nvidia over 90 days](docs/screenshots/benchmarks.png)
 
 > Live app: https://koku-app.vercel.app
-> Demo video (under 3 min): _add the link here_
+> Demo video (2:33): https://x.com/0xdgw/status/2132704567376896031
+> Launch post: https://x.com/0xdgw/status/2132704565443407875
 
 **In numbers:** ten reference assets across three sectors, ten Coingecko endpoints, four time windows, and one question answered in a sentence. A first full read of a wallet makes up to about 60 Coingecko calls by the limits in the code (2 for balances and PnL, up to 25 price histories, up to 14 pages of trades, up to 12 pool candle series, up to 6 top-trader lists), cached from 60 seconds to 30 minutes, so 1,000 wallets a day is at most 60,000 calls.
 

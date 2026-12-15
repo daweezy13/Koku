@@ -16,7 +16,7 @@ describe('share card', () => {
   it('builds a tree that says which benchmarks were beaten', () => {
     const tree = JSON.stringify(cardTree(parseCard(new URLSearchParams('r=5&gold=1&btc=-1&spx=2'))!, 'example.app'));
     expect(tree).toContain('Beat gold and the S&P\u00a0500');
-    expect(tree).toContain('TRAILED');
+    expect(tree).toContain('BEHIND');
     expect(cardHeadline(parseCard(new URLSearchParams('r=-5&gold=-1&btc=-1&spx=-2'))!)).toBe('Trailed all three');
     expect(cardHeadline(parseCard(new URLSearchParams('r=-5&gold=-1&btc=3&spx=-2'))!)).toBe('Lost less than Bitcoin');
     expect(cardHeadline(parseCard(new URLSearchParams('r=-5&gold=2&btc=-3&spx=-2&gx=oil&sx=nope'))!)).toBe('Lost less than oil');

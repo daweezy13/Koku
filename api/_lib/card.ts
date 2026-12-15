@@ -175,7 +175,7 @@ export function cardTree(c: CardInput, host: string, theme: CardTheme = 'night')
       ]),
       div({ marginTop: 6, alignItems: 'baseline', fontFamily: MONO, fontWeight: 500, fontSize: 28, color: ret === null ? faint : text }, [
         ret === null ? '–' : signedPct(ret),
-        ...(e.pts === null ? [] : [div({ marginLeft: 10, fontFamily: SANS, fontWeight: 600, fontSize: 15, letterSpacing: 1.2, padding: '3px 8px', borderRadius: 999, color: gold ? (won ? '#ffd772' : ink) : won ? UP : DOWN, border: gold && !won ? '1.5px solid rgba(6,10,19,0.35)' : 'none', background: gold ? (won ? ink : 'transparent') : won ? 'rgba(94,212,160,0.12)' : 'rgba(255,123,114,0.12)' }, won ? 'BEAT' : 'TRAILED')]),
+        ...(e.pts === null ? [] : [div({ marginLeft: 10, fontFamily: SANS, fontWeight: 600, fontSize: 15, letterSpacing: 1.2, padding: '3px 8px', borderRadius: 999, color: gold ? (won ? '#ffd772' : ink) : won ? UP : DOWN, border: gold && !won ? '1.5px solid rgba(6,10,19,0.35)' : 'none', background: gold ? (won ? ink : 'transparent') : won ? 'rgba(94,212,160,0.12)' : 'rgba(255,123,114,0.12)' }, won ? 'AHEAD' : 'BEHIND')]),
       ]),
     ]);
   });
@@ -235,5 +235,5 @@ export function cardTree(c: CardInput, host: string, theme: CardTheme = 'night')
 
 /** Every character the card can draw, so the font subsets cover it. */
 export function cardText(c: CardInput, host: string): string {
-  return `koku SOLANA · LAST ${windowLabel(c.days).toUpperCase()} MY PORTFOLIO BEAT TRAILED ${c.edges.map((e) => e.label).join(' ')} – ${cardHeadline(c)} ${cardSentence(c)} Cost of selling early Saved by selling ${host} Data by Coingecko API 0123456789.,+−%$KMB`;
+  return `koku SOLANA · LAST ${windowLabel(c.days).toUpperCase()} MY PORTFOLIO AHEAD BEHIND ${c.edges.map((e) => e.label).join(' ')} – ${cardHeadline(c)} ${cardSentence(c)} Cost of selling early Saved by selling ${host} Data by Coingecko API 0123456789.,+−%$KMB`;
 }

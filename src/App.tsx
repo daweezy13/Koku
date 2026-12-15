@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Analytics } from '@vercel/analytics/react';
 import Onboarding, { PROFILE_STEP } from './components/Onboarding';
 import { ProfileMenu, ProfileSheet } from './components/Profile';
 import { addWallet, markTourSeen, tourSeen, useProfile } from './lib/profile';
@@ -145,6 +146,7 @@ export default function App() {
           and daily closing prices, so trades made during the period don’t affect it. Not financial advice.
         </p>
       </footer>
+      <Analytics />
     </div>
   );
 }

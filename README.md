@@ -10,7 +10,7 @@ Koku reads any Solana wallet, prices every token with the Coingecko API, and set
 > Demo video (2:33): https://x.com/0xdgw/status/2132704567376896031
 > Launch post: https://x.com/0xdgw/status/2132704565443407875
 
-**In numbers:** ten reference assets across three sectors, ten Coingecko endpoints, four time windows, and one question answered in a sentence. A first full read of a wallet makes up to about 60 Coingecko calls by the limits in the code (2 for balances and PnL, up to 25 price histories, up to 14 pages of trades, up to 12 pool candle series, up to 6 top-trader lists), cached from 60 seconds to 30 minutes, so 1,000 wallets a day is at most 60,000 calls.
+**In numbers:** ten reference assets across three sectors, ten Coingecko endpoints, four time windows, and one question answered in a sentence.
 
 Built for **Long Tail: a Coingecko API Hackathon on Solana**, Analytics track.
 
@@ -39,7 +39,7 @@ Then it gets personal:
 - **Exit ladder what-ifs.** Pick a ladder (cautious 1.5x/2x/3x, balanced 2x/5x/10x, degen 5x/10x/25x) and Koku replays every coin you bought against its daily highs: which rungs would have filled and how much better or worse off you'd be than what you actually did.
 - **You vs the top traders.** For each coin you traded, your rank against Coingecko's 50 most profitable wallets on it, and how many of them paid more per token than you.
 - **Compare with friends.** Paste up to three other wallets, a friend's or a public one, and they join the chart. The ranking covers everyone, benchmarks included, by % return over the same window. Each wallet is replayed the same way as yours, and the list stays in your browser.
-- **A share card for X.** One tap posts your scorecard with a generated 1200×630 card: your return, the points won or lost against each benchmark, and your paper hands tax. The link carries numbers only, never the wallet address.
+- **A share card for X.** One tap posts your scorecard with a generated 1200×630 card: your return, the points won or lost against each benchmark, and, if you choose, what selling early cost or saved you. The link carries numbers only, never the wallet address.
 
 ## Screenshots
 
@@ -71,7 +71,7 @@ The demo wallet over 90 days. The chart at the top of this page is the Benchmark
 
 - **Today's amounts held fixed.** The chart answers "if I had held exactly this portfolio for the whole window, how would it have done?" It does not reconstruct past trades. Realized PnL from Coingecko's onchain PnL endpoint is shown separately, with unrealized PnL counted only on coins the wallet holds today.
 - **No backfilling.** A token with no price on the window's first day is left out of the replay rather than guessed at, and the chart says what share of the portfolio it covers.
-- **References:** every reference is priced from the same Coingecko source as the portfolio. Commodities: gold is PAX Gold (`pax-gold`), silver is Kinesis Silver (`kinesis-silver`), oil is the tokenized United States Oil Fund (`united-states-oil-fund-ondo-tokenized`). Crypto: `bitcoin`, `ethereum`, `solana`. Equities: SPYx (`sp500-xstock`), QQQx (`nasdaq-xstock`), NVDAx (`nvidia-xstock`) and TSLAx (`tesla-xstock`), the tokenized trackers on Solana. A reference whose price history starts after the chosen period does is left out, and the page says so.
+- **References:** every reference is priced from the same Coingecko source as the portfolio. Commodities: gold is PAX Gold (`pax-gold`), silver is Kinesis Silver (`kinesis-silver`), oil is the tokenized United States Oil Fund (`united-states-oil-fund-ondo-tokenized`). Crypto: `bitcoin`, `ethereum`, `solana`. Equities: SPYx (`sp500-xstock`), QQQx (`nasdaq-xstock`), NVDAx (`nvidia-xstock`) and TSLAx (`tesla-xstock`), the tokenized trackers on Solana. A reference with no price on the first day of the period is left out, and the page says so.
 - **Percentages first.** Everything is a percentage change from the first day of the period. Typing a starting amount, or using what the portfolio was worth on that day, shows the same lines in dollars.
 - **Wording.** A portfolio that is up "beat" a reference; one that is down "lost less than" it. Koku does not call a smaller loss a win.
 - **Exits:** a swap from a token into SOL or a stablecoin is a sell, the reverse is a buy. Buys and sells of the same coin on the same UTC day are netted, so round trips don't count as exits. "At the top" values each sale at the highest daily high from the day after it. Anomalous trades flagged by Coingecko are skipped. Very active wallets return more swaps than one read covers, so Koku samples each window and says how many days the sample spans.
@@ -96,7 +96,7 @@ All market data comes from the Coingecko Pro API, called only from server routes
 | `GET /onchain/networks/solana/tokens/{mint}/info` | Categories and Coingecko id for SPL tokens known only by mint |
 | `GET /search` | Finding a Coingecko id for a token by symbol when the mint has none |
 
-Responses are cached in memory and at the edge (60 seconds for balances, 10 to 30 minutes for trades, candles, top traders and history) to stay well inside rate limits. "Data by Coingecko API" is shown on every screen that shows data.
+Responses are cached in memory and at the edge (60 seconds for balances, 10 to 30 minutes for trades, candles, top traders and history) to stay well inside rate limits. "Data by Coingecko API" is shown on every screen that shows data. A first full read of a wallet makes up to about 60 Coingecko calls by the limits in the code (2 for balances and PnL, up to 25 price histories, up to 14 pages of trades, up to 12 pool candle series, up to 6 top-trader lists), cached from 60 seconds to 30 minutes, so 1,000 wallets a day is at most 60,000 calls.
 
 ## How Solana is used
 
@@ -106,7 +106,7 @@ Responses are cached in memory and at the edge (60 seconds for balances, 10 to 3
 - The paper hands report and the ladders are built from the wallet's own onchain swaps on Solana DEXes, priced at the pools they traded in.
 - The trader ranking compares the wallet with other Solana wallets trading the same SPL tokens.
 
-## What's new since Dec 1
+## Built during the hackathon (from Dec 12, 2026)
 
 Everything in this repository was written during the hackathon, starting Dec 12 2026: the Coingecko data layer, the portfolio replay and risk analytics, the benchmark comparison, the paper hands report and exit ladders, the top trader ranking, the wallet comparison, wallet sign-in, the share card and the whole interface.
 
@@ -138,7 +138,7 @@ npm run build   # type-check and production build
 
 The videos are a [Remotion](https://www.remotion.dev) project in [`video/`](video), with two cuts built from the same captures of the app on the demo wallet:
 
-- `KokuDemo`, about 2 minutes 35 seconds: the hindsight question, then all five tabs, one claim at a time, each beside the Coingecko endpoint behind it.
+- `KokuDemo`, 2 minutes 33 seconds: the hindsight question, then all five tabs, one claim at a time, each beside the Coingecko endpoint behind it.
 - `KokuPromo`, about 45 seconds: the hindsight question and four of the views, for posting.
 
 ```bash

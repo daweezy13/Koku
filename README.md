@@ -4,6 +4,24 @@
 
 Koku reads any Solana wallet, prices every token with the Coingecko API, and sets the portfolio beside three references over 30 days, 90 days, 6 months or a year: one commodity, one coin and one stock or index. Gold, Bitcoin and the S&P 500 are the defaults, and each can be swapped for silver, oil, Ethereum, Solana, the Nasdaq, Nvidia or Tesla. It shows what the same money would have done in each, by how many points it differs, and at what risk: volatility, max drawdown, Sharpe, beta and correlation, concentration, and which holdings drove the result.
 
+![The same starting amount in the portfolio, gold, Bitcoin and Nvidia over 90 days](docs/screenshots/benchmarks.png)
+
+> Live app: https://koku-app.vercel.app
+> Demo video (under 3 min): _add the link here_
+
+**In numbers:** ten reference assets across three sectors, ten Coingecko endpoints, four time windows, and one question answered in a sentence. A first full read of a wallet makes up to about 60 Coingecko calls by the limits in the code (2 for balances and PnL, up to 25 price histories, up to 14 pages of trades, up to 12 pool candle series, up to 6 top-trader lists), cached from 60 seconds to 30 minutes, so 1,000 wallets a day is at most 60,000 calls.
+
+Built for **Long Tail: a Coingecko API Hackathon on Solana**, Analytics track.
+
+## Why Analytics
+
+The track asks for insight people read and share: what the numbers mean, not just the numbers.
+
+- **The insight is hindsight.** A balance says what you have. Koku says what the same money would have done in gold, in Bitcoin, in the S&P 500, or in silver, oil, the Nasdaq, Nvidia or Tesla, over the same days, and states it as one sentence before any chart.
+- **It is accurate about its limits.** It holds today's amounts fixed and says so, leaves out any asset with no price on the first day rather than guessing, tells a busy wallet when its trades were sampled, and does not call a smaller loss a win.
+- **It is made to be shared.** One tap produces a card with the return and the gap to each reference. The link carries numbers only, never the wallet address.
+- **It only exists because of the long tail.** Tokenized gold, silver, oil and stocks sit in the same Coingecko API as a memecoin's pool candles, so a Solana wallet and the S&P 500 can be priced from one source and compared day by day.
+
 The app is organised as five tabs, with a guided overview that points to each one (keys 1 to 5 jump between them):
 
 | Tab | What it answers |
@@ -22,38 +40,21 @@ Then it gets personal:
 - **Compare with friends.** Paste up to three other wallets, a friend's or a public one, and they join the chart. The ranking covers everyone, benchmarks included, by % return over the same window. Each wallet is replayed the same way as yours, and the list stays in your browser.
 - **A share card for X.** One tap posts your scorecard with a generated 1200×630 card: your return, the points won or lost against each benchmark, and your paper hands tax. The link carries numbers only, never the wallet address.
 
-Built for **Long Tail: a Coingecko API Hackathon on Solana**, Trading & Financial Markets track.
-
-> Live app: https://koku-app.vercel.app
-> Demo video (3 min): _add the link here_
-
 ## Screenshots
 
-All five tabs on the demo wallet, 90-day window.
+The demo wallet over 90 days. The chart at the top of this page is the Benchmarks tab with Nvidia swapped in for the S&P 500 and a starting amount set.
 
-**Overview.** The verdict, the three benchmark scorecards and top holdings with coin types.
+**Overview.** The verdict in a sentence, and one scorecard per reference, each with a Swap control.
 
 ![Overview](docs/screenshots/overview.png)
 
-**Holdings.** The allocation donut and a holding opened to show its price chart with buys and sells, entry price and return.
-
-![Holdings](docs/screenshots/holdings.png)
-
-**Benchmarks.** $100 in the portfolio beside $100 in gold, Bitcoin and the S&P 500.
-
-![Benchmarks](docs/screenshots/benchmarks.png)
-
-**Exits.** What each sale fetched, what it would be worth today and at its later peak.
+**Exits.** What each sale fetched, what those tokens are worth today, and what they would have fetched at their later peak.
 
 ![Exits](docs/screenshots/exits.png)
 
-**Leaderboard.** Rank and entry price against the 50 most profitable wallets on each coin.
+**The share card.** The return and the gap to each reference, with no address on it.
 
-![Leaderboard](docs/screenshots/leaderboard.png)
-
-**On a phone.**
-
-<img src="docs/screenshots/phone-overview.png" alt="Koku overview on a phone" width="320">
+![Share card](docs/screenshots/share.png)
 
 ## How it works
 
@@ -90,6 +91,9 @@ All market data comes from the Coingecko Pro API, called only from server routes
 | `GET /onchain/networks/solana/wallets/{address}/trades` | Six months of the wallet's swaps, read in 29-day windows, for the paper hands report and the ladders |
 | `GET /onchain/networks/solana/pools/{pool}/ohlcv/day` | Daily highs and closes for each traded coin, from its most-used pool |
 | `GET /onchain/networks/solana/tokens/{mint}/top_traders` | The 50 most profitable traders on each coin the wallet traded |
+| `GET /coins/{id}` | Categories for coins with a Coingecko id, which become the coin-type tags |
+| `GET /onchain/networks/solana/tokens/{mint}/info` | Categories and Coingecko id for SPL tokens known only by mint |
+| `GET /search` | Finding a Coingecko id for a token by symbol when the mint has none |
 
 Responses are cached in memory and at the edge (60 seconds for balances, 10 to 30 minutes for trades, candles, top traders and history) to stay well inside rate limits. "Data by Coingecko API" is shown on every screen that shows data.
 
@@ -133,8 +137,8 @@ npm run build   # type-check and production build
 
 The videos are a [Remotion](https://www.remotion.dev) project in [`video/`](video), with two cuts built from the same captures of the app on the demo wallet:
 
-- `KokuDemo`, about 2 minutes 25 seconds: the hindsight question, then all five tabs, one claim at a time, each beside the Coingecko endpoint behind it.
-- `KokuPromo`, about 40 seconds: the hindsight question and four of the views, for posting.
+- `KokuDemo`, about 2 minutes 35 seconds: the hindsight question, then all five tabs, one claim at a time, each beside the Coingecko endpoint behind it.
+- `KokuPromo`, about 45 seconds: the hindsight question and four of the views, for posting.
 
 ```bash
 cd video
